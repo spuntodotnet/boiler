@@ -1,7 +1,7 @@
 /* The brand's fonts, as @spunto/design-system declares them (its styles.css): the home
  * (@spunto/brand-kit) and these pages name them by family — Geist, JetBrains Mono, Young Serif.
  * Only the @font-face blocks: the rest of styles.css is a Tailwind theme this site doesn't use.
- * Copied from @spunto/design-system 0.97.0: copy them again when the design system changes its fonts. */
+ * Copied from @spunto/design-system 0.98.0: copy them again when the design system changes its fonts. */
 
 @font-face {
   font-family: "Geist";

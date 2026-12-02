@@ -11,11 +11,11 @@ on:
 
 permissions: { contents: read }
 
-# Spunto CI runners (coderhammer/spunto-ci: one Spunto Cloud microVM per job). Fallback to GitHub's runners: repo
-# variable SPUNTO_CI=off (`gh variable set SPUNTO_CI -b off`).
+# GitHub's runners, on purpose: a public repository takes PRs from forks, which must not run on Spunto CI's
+# machines (coderhammer/spunto-ci).
 jobs:
   test:
-    runs-on: ${{ vars.SPUNTO_CI == 'off' && 'ubuntu-latest' || 'spunto' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

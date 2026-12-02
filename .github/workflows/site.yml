@@ -18,7 +18,7 @@ env:
 
 jobs:
   image:
-    runs-on: ${{ vars.SPUNTO_CI == 'off' && 'ubuntu-latest' || 'spunto' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write

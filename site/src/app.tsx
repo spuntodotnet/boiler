@@ -32,8 +32,9 @@ app.get('/search', (c) => {
   return c.render(<SearchPage query={query} />, { title: 'Search — Spunto Boiler' })
 })
 
+// an hour: Cloudflare keeps it at the edge too, and the brand's tone may change
 const favicon = spuntoLogoSvg(SPUNTO_LOGO_TONES.boiler, { title: 'Spunto Boiler' })
-app.get('/favicon.svg', (c) => c.body(favicon, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }))
+app.get('/favicon.svg', (c) => c.body(favicon, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=3600' }))
 
 // https://llmstxt.org: the docs as an index, and in full
 app.get('/llms.txt', (c) =>

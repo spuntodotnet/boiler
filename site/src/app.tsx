@@ -1,7 +1,7 @@
-import { spuntoLogoSvg } from '@spunto/design-system/brand'
+import { SPUNTO_LOGO_TONES, spuntoLogoSvg } from '@spunto/design-system/brand'
 import { createApp } from '@spunto/boiler'
 import type { Context } from 'hono'
-import { paint, promise, SITE_URL } from './brand'
+import { promise, SITE_URL } from './brand'
 import { pageBySlug, pages } from './docs'
 import { Layout } from './Layout'
 import { DocPage } from './pages/DocPage'
@@ -32,7 +32,7 @@ app.get('/search', (c) => {
   return c.render(<SearchPage query={query} />, { title: 'Search — Spunto Boiler' })
 })
 
-const favicon = spuntoLogoSvg({ tile: paint.signal, ink: paint.field }, { title: 'Spunto Boiler' })
+const favicon = spuntoLogoSvg(SPUNTO_LOGO_TONES.boiler, { title: 'Spunto Boiler' })
 app.get('/favicon.svg', (c) => c.body(favicon, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }))
 
 // https://llmstxt.org: the docs as an index, and in full

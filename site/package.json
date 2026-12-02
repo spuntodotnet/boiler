@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@spunto/boiler": "*",
-    "@spunto/brand-kit": "^0.13.0",
-    "@spunto/design-system": "^0.97.0",
+    "@spunto/brand-kit": "^0.14.0",
+    "@spunto/design-system": "^0.98.0",
     "hono": "^4.13.23",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

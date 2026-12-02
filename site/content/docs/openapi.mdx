@@ -1,0 +1,58 @@
+---
+title: OpenAPI and docs
+description: An OpenAPI 3.1 document generated from your routes and Zod schemas, and a docs page.
+section: Guides
+order: 21
+---
+
+```ts
+import { docs } from '@spunto/boiler/api'
+
+docs(api, { title: 'My API', version: '1.0.0', description: 'What it does.' })
+```
+
+adds two routes to `api`:
+
+- `/openapi.json` — the OpenAPI **3.1** document, computed on its first request from every route `route()` describes (routes added after the call included);
+- `/docs` — a docs page ([Scalar](https://scalar.com)) that reads it, with a request runner.
+
+Mounted with `app.route('/api', api)`, they answer on `/api/openapi.json` and `/api/docs` (pass `basePath` if you mount it elsewhere). This site's own API is at [/api/docs](/api/docs).
+
+## Where each part comes from
+
+| In the document | From |
+|---|---|
+| paths and methods | `app.routes` — Hono's own list (`/articles/:slug` becomes `/articles/{slug}`) |
+| `summary`, `description`, `tags`, `operationId`, `deprecated` | the `route()` spec |
+| parameters | the `param`, `query`, `header`, `cookie` schemas: one parameter per property, its `description` and `example` from the property's `.meta()` |
+| request body | the `json` (or `form`) schema, as its input type |
+| responses | `responses`; a description from the spec, else the schema's `.meta({ description })`, else the status' name; a `400` is added when the route validates something |
+| `components.schemas` | every schema named by `.meta({ id })`, referenced with `$ref` |
+
+The conversion is [Zod 4's own](https://zod.dev/json-schema) (`z.toJSONSchema`), whose JSON Schema 2020-12 is OpenAPI 3.1's dialect. Boiler only lifts the named schemas into `components` and drops the safe-integer bounds `z.int()` adds (noise in a doc).
+
+## Naming schemas
+
+```ts
+const Article = z
+  .object({
+    slug: z.string().meta({ example: 'hello-world' }),
+    title: z.string(),
+    likes: z.number().int().nonnegative(),
+  })
+  .meta({ id: 'Article', description: 'An article' })
+```
+
+A schema with an `id` is a component; one without is inlined where it is used. When a named schema differs between request and response (a field with a default is optional in a request body, always there in a response), the input one is named `ArticleInput`.
+
+## Without the docs page
+
+`openapi(app, info)` returns the document itself — to write it to a file at build time, feed a client generator, or serve it your own way.
+
+```ts
+import { openapi } from '@spunto/boiler/api'
+
+const document = openapi(api, { title: 'My API', basePath: '/api' })
+```
+
+`hidden: true` in a route's spec leaves it out.

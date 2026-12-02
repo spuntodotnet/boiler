@@ -1,0 +1,11 @@
+{
+  "name": "spunto-boiler",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "examples/*", "site"],
+  "scripts": {
+    "build": "npm run build -w @spunto/boiler && npm run build -w carnet && npm run build -w boiler-site",
+    "test": "npm test -w @spunto/boiler",
+    "typecheck": "npm run typecheck -w @spunto/boiler && npm run typecheck -w carnet && npm run typecheck -w boiler-site"
+  }
+}

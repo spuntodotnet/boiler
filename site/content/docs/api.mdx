@@ -1,0 +1,91 @@
+---
+title: API routes
+description: Plain Hono routes, validated by Zod, with responses checked at compile time.
+section: Guides
+order: 20
+---
+
+Your API is a plain `Hono` app — mount it under `/api` with `app.route('/api', api)`. `route()` from `@spunto/boiler/api` adds what Hono leaves to you: validation, typing and description, from Zod schemas.
+
+```ts
+import { route, z } from '@spunto/boiler/api'
+import { Hono } from 'hono'
+
+const Likes = z.object({ likes: z.number().int() }).meta({ id: 'Likes' })
+const ApiError = z.object({ error: z.string() }).meta({ id: 'Error' })
+const SlugParam = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/).meta({ description: 'The article id', example: 'hello' }),
+})
+
+export const api = new Hono().post(
+  '/articles/:slug/like',
+  route(
+    {
+      summary: 'Like an article',
+      tags: ['Articles'],
+      param: SlugParam,
+      responses: { 200: Likes, 404: { schema: ApiError, description: 'No such article' } },
+    },
+    async (c) => {
+      const likes = await articles.like(c.req.valid('param').slug)
+      return likes === null ? c.json({ error: 'No such article' }, 404) : c.json({ likes }, 200)
+    },
+  ),
+)
+```
+
+## Inputs
+
+Declare any of `param`, `query`, `header`, `cookie`, `json`, `form` with a Zod schema. Each is validated before your handler runs, and `c.req.valid('json')` (or `'param'`…) is typed with the schema's **output** — `z.coerce.number()` gives you a `number`, defaults are applied. Asking for an input you didn't declare is a type error.
+
+A failed validation answers `400` with the first problem in readable form and all of them:
+
+```json
+{ "error": "Invalid email address", "issues": [{ "path": "email", "message": "Invalid email address" }] }
+```
+
+## Responses, checked
+
+`responses` maps HTTP statuses to schemas (or `{ schema, description }`, or `{ description }` alone for a body-less one such as `204`). The handler may only return those: TypeScript refuses
+
+- a status you didn't declare — `c.json(data, 201)` when only `200` and `404` are,
+- data that doesn't fit the status' schema — a missing field, a wrong type, `{ message }` where `{ error }` is declared.
+
+Give the status explicitly (`c.json(data, 200)`): without it Hono types the status too loosely for the check.
+
+One limit: TypeScript doesn't flag an **extra** field in a response. Leave out what must not leave (a password hash, a private note) in the service, or build the response from the schema (`Likes.parse(...)`) where it matters.
+
+## A typed client
+
+Chain your routes (`new Hono().get(…).post(…)`) and export the app's type: Hono's `hc` client derives every path, parameter and response from it.
+
+```ts
+export type Api = typeof api
+```
+
+```tsx
+'use client'
+
+import { hc } from 'hono/client'
+import type { Api } from '../server/api' // a type: nothing of the server is bundled
+
+const client = hc<Api>(`${location.origin}/api`)
+const res = await client.articles[':slug'].like.$post({ param: { slug } })
+if (res.status === 200) {
+  const { likes } = await res.json() // { likes: number }
+}
+```
+
+The client sees the **declared** responses: `res.status === 404` narrows to `{ error: string }`.
+
+## As a middleware
+
+`route(spec)` without a handler is a middleware, to put before an ordinary Hono handler. Inputs are validated and typed the same way; the return isn't checked against `responses`.
+
+```ts
+app.get('/search', route({ query: z.object({ q: z.string().min(2) }) }), (c) =>
+  c.json(search(c.req.valid('query').q)),
+)
+```
+
+Routes without `route()` work as usual; they are just left out of the [OpenAPI document](/docs/openapi).

@@ -1,0 +1,42 @@
+---
+title: Introduction
+description: Spunto Boiler is a Hono app whose pages are React Server Components, built by Vite.
+section: Getting started
+order: 1
+---
+
+**Spunto Boiler** is a small web framework: one [Hono](https://hono.dev) app serves your JSON API and your pages, and the pages are [React Server Components](https://react.dev/reference/rsc/server-components), built by [Vite](https://vite.dev).
+
+```tsx
+import { createApp } from '@spunto/boiler'
+
+const app = createApp()
+
+app.get('/articles/:slug', async (c) => {
+  const article = await db.articles.get(c.req.param('slug'))   // no fetch, no API in between
+  if (!article) return c.notFound()
+  return c.render(<ArticlePage article={article} />, { title: article.title })
+})
+
+export default app
+```
+
+## Why
+
+React Server Components let a component be `async` and read its data where it is used, and they send **no JavaScript** for what isn't interactive. For years only Next.js shipped them: they need a bundler that builds two module graphs (server and client) and a router that speaks the RSC protocol. Vite now has the first half, [`@vitejs/plugin-rsc`](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-rsc). Boiler is the second half, kept as small as it can be:
+
+- **Your app is a plain `Hono`.** Pages are routes: `app.get(path, (c) => c.render(<Page />))`. Middlewares, sub-apps, `c.notFound()`, the context, everything Hono does still works — Boiler only adds `c.render`.
+- **The API is part of the same app**, validated by [Zod](https://zod.dev): `route({ param, json, responses }, handler)` validates the inputs, types them, and refuses at compile time a response you didn't declare. The OpenAPI 3.1 document is generated from your schemas and their `.meta()`.
+- **Server actions** (`'use server'`) work, forms included, even without JavaScript.
+- **Vite 8** builds it (Rolldown, Oxc, Lightning CSS) and reloads server and client components in place.
+- **In production**, `boiler start` serves the build with Node, or put it in a Docker image.
+
+## What you get in the browser
+
+Only the components marked `'use client'` and React DOM. A page of server components with one like button sends that button's code (a few hundred bytes) and nothing of the rest: the list, the data access, the markdown renderer, the syntax highlighter of this very page all stayed on the server.
+
+## Status
+
+Boiler is **0.x**: young, small, and honest about it. It has no nested layouts, no cache layer and targets Node for now — see the [FAQ](/docs/faq). This site is built with it ([source](https://github.com/spuntodotnet/boiler/tree/main/site)).
+
+Next: the [quickstart](/docs/quickstart).

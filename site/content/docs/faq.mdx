@@ -1,0 +1,38 @@
+---
+title: FAQ
+description: Next.js, maturity, what's missing.
+section: Internals
+order: 42
+---
+
+### Why not Next.js?
+
+Next.js is the reference implementation of Server Components, with a lot around them: file routing, nested layouts, caching, image optimization, a deployment story. Boiler is for when you want the components and not the rest — your routes as code, in Hono, next to your API, built by Vite. If you need what Next.js adds, use Next.js.
+
+### Is it good for SEO?
+
+Every page is server-rendered HTML with its title and description, and the response is complete when it ends (streamed parts included), so crawlers see everything. That is true of any SSR framework; what Server Components add is less JavaScript in the browser, which helps load times.
+
+### Is it production-ready?
+
+It is 0.x and small: read it before you rely on it (under a thousand lines). It stands on `@vitejs/plugin-rsc` — itself 0.x, maintained by the Vite team — and on React 19's RSC packages. This site runs on it.
+
+### What's missing?
+
+- **Nested layouts**: one layout per app; compose further inside your pages.
+- **A cache**: pages render on every request. Put a cache in front, or cache in your services.
+- **Runtimes other than Node**: `boiler start` is a Node server. The server build is a `fetch` handler, so Cloudflare Workers or Bun are within reach — not done yet.
+- **Static export**.
+- **Redirects and errors per page**: use Hono's (`c.redirect`, `app.onError`).
+
+### Does it work with Tailwind, CSS modules…?
+
+Whatever Vite supports: add its plugin next to `boiler()`.
+
+### Can I use Hono's own JSX?
+
+No: pages are React. Hono's JSX renderer and Boiler's `c.render` are two different renderers; an app uses Boiler's.
+
+### Where do I report a bug?
+
+[GitHub issues](https://github.com/spuntodotnet/boiler/issues). MIT licensed; contributions welcome.

@@ -1,0 +1,49 @@
+name: Release
+
+# A tag v<version> (the version of packages/boiler/package.json): @spunto/boiler published to npm, with provenance,
+# and a GitHub release with the tarball.
+#
+# Two jobs: `build` runs the dependencies' code (npm ci, the tests) with a read-only token and nothing else;
+# `publish` only gets the tarball, and alone holds contents: write and the OIDC token (npm trusted publishing: no
+# npm token stored). No dependency cache: nothing a PR's run could have written goes into a release.
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: The tag is the package's version
+        run: test "v$(node -p 'require("./packages/boiler/package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm ci --no-audit --no-fund && npm run build && npm test && npm run typecheck
+      - name: Tarball
+        run: |
+          npm pack -w @spunto/boiler
+          sha256sum spunto-boiler-*.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            spunto-boiler-*.tgz
+            SHA256SUMS
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: { contents: write, id-token: write } # id-token: npm's trusted publishing, no token stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release }
+      - run: sha256sum -c SHA256SUMS
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes spunto-boiler-*.tgz SHA256SUMS
+      # Trusted publisher on npmjs.com: spuntodotnet/boiler, release.yml
+      - run: npm publish ./spunto-boiler-*.tgz --access public --provenance --ignore-scripts

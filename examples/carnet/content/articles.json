@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "rsc-without-next",
+    "title": "Server Components without Next.js",
+    "date": "2026-12-02",
+    "excerpt": "Vite now builds the two module graphs Server Components need, server and client. This page is the proof.",
+    "body": "For years only Next.js shipped React Server Components: they need a bundler that builds two module graphs and a manifest between them. With Vite 8 and @vitejs/plugin-rsc, the plugin does that work.\n\nWhat is left is the framework: route a request to a page, render it, hand it to SSR. Here, Hono routes."
+  },
+  {
+    "slug": "hono-and-rsc",
+    "title": "Hono behind, Server Components in front",
+    "date": "2026-11-30",
+    "excerpt": "One Hono app serves the Zod-validated API, its OpenAPI document, and the pages, rendered as Server Components.",
+    "body": "The API's routes are declared with their Zod schemas: the input is validated, the types are inferred, and the OpenAPI document writes itself.\n\nPages are Hono routes like any other, rendering a tree of Server Components. Those components call the services layer directly, without HTTP. Client components call the API with Hono's typed client."
+  },
+  {
+    "slug": "seo-and-ssr",
+    "title": "SEO: the HTML is what counts",
+    "date": "2026-11-28",
+    "excerpt": "A crawler reads what the server sends. Server Components or classic SSR, it sees the same; the difference is the JavaScript.",
+    "body": "A crawler reads the HTML the server returns. Classic SSR gives it the same thing a Server Components page does.\n\nWhat Server Components change is the JavaScript sent to the browser: a server component's code never goes there, only its result travels."
+  }
+]

@@ -1,0 +1,58 @@
+---
+title: Data and streaming
+description: Server components are async; slow parts stream in with Suspense.
+section: Guides
+order: 11
+---
+
+## Read data where you use it
+
+A server component can be `async` and call anything the server can: a database, the file system, a service of your own. Nothing of it reaches the browser — only the HTML (or RSC payload) it renders.
+
+```tsx
+import { db } from '../server/db'
+
+export async function ArticleList() {
+  const articles = await db.articles.list()
+  return (
+    <ul>
+      {articles.map((a) => <li key={a.slug}><a href={`/articles/${a.slug}`}>{a.title}</a></li>)}
+    </ul>
+  )
+}
+```
+
+The recommended shape: a **services layer** that is the only code touching your data, called **directly** by server components and **through HTTP** by your API (for the browser and the rest of the world). No fetch to your own API from the server.
+
+```
+src/server/services.ts   articles.list(), articles.get(slug)…
+src/server/api.ts        GET /api/articles → articles.list()
+src/pages/Home.tsx       await articles.list()
+```
+
+Keep server-only modules out of client components: importing one from a `'use client'` file would try to bundle it for the browser. Type-only imports (`import type`) are fine — that's how the [typed client](/docs/api#a-typed-client) works.
+
+## Stream what is slow
+
+Wrap a slow part in `<Suspense>`: the page is sent at once with the fallback, and the slow part arrives later **in the same response**, swapped in place.
+
+```tsx
+import { Suspense } from 'react'
+
+export function Home() {
+  return (
+    <>
+      <h1>Dashboard</h1>
+      <Suspense fallback={<p>Loading the stats…</p>}>
+        <Stats />  {/* async, takes 1.5 s */}
+      </Suspense>
+    </>
+  )
+}
+```
+
+In the example app the first byte of such a page arrives in about 15 ms, the stats 1.5 s later. Crawlers get the complete HTML: the response ends once everything has rendered.
+
+## Errors
+
+An error thrown while rendering a page answers `500`; on navigation it reaches the browser's error boundary, which offers a reset. Handle the expected cases (not found, forbidden) in the route, before rendering: `c.notFound()`, `c.redirect()`, a page with `status`.

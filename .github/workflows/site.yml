@@ -1,0 +1,48 @@
+name: Site
+
+# boiler.spunto.net: the site (site/) and the package it is built with, in one image. On main, the image is pushed
+# to Artifact Registry (GitHub OIDC, no key: secrets set by the nouveau-projet skill's gcp-ci.sh); Spunto Cloud
+# (org Hammerbot, project « Spunto Boiler », service `site`) is switched to `app:latest` by the org's deployer.
+# A PR only builds it.
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "packages/boiler/**", "package-lock.json", "Dockerfile", ".dockerignore", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["site/**", "packages/boiler/**", "package-lock.json", "Dockerfile", ".dockerignore", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+env:
+  GAR_REGISTRY: europe-west1-docker.pkg.dev/mythic-emissary-382620/boiler
+
+jobs:
+  image:
+    runs-on: ${{ vars.SPUNTO_CI == 'off' && 'ubuntu-latest' || 'spunto' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@v3
+      - name: Google Cloud
+        if: github.event_name != 'pull_request'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: Docker to Artifact Registry
+        if: github.event_name != 'pull_request'
+        run: gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+      - uses: docker/build-push-action@v6
+        with:
+          # the revision, read by the deployer and obs's Services page
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.GAR_REGISTRY }}/app:${{ github.sha }}
+            ${{ env.GAR_REGISTRY }}/app:latest
+          cache-from: type=gha,scope=site
+          cache-to: type=gha,mode=max,scope=site

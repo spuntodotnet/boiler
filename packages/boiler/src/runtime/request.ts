@@ -1,0 +1,52 @@
+// Conventions between the browser and the server:
+// - `?__rsc` asks for a page's RSC payload instead of its HTML
+// - the `x-rsc-action` header carries the id of a server action called from JS
+// - a server action posted without JS is a multipart form with `$ACTION_…` fields
+const RSC_PARAM = '__rsc'
+const HEADER_ACTION_ID = 'x-rsc-action'
+
+export type RenderRequest = {
+  isRsc: boolean
+  actionId?: string
+  request: Request // without the `__rsc` parameter
+  url: URL
+}
+
+export function createRscRenderRequest(
+  urlString: string,
+  action?: { id: string; body: BodyInit },
+): Request {
+  const url = new URL(urlString)
+  url.searchParams.set(RSC_PARAM, '')
+  const headers = new Headers()
+  if (action) headers.set(HEADER_ACTION_ID, action.id)
+  return new Request(url.toString(), {
+    method: action ? 'POST' : 'GET',
+    headers,
+    body: action?.body,
+  })
+}
+
+export function parseRenderRequest(request: Request): RenderRequest {
+  const url = new URL(request.url)
+  if (!url.searchParams.has(RSC_PARAM)) return { isRsc: false, request, url }
+  url.searchParams.delete(RSC_PARAM)
+  const actionId = (request.method === 'POST' && request.headers.get(HEADER_ACTION_ID)) || undefined
+  return { isRsc: true, actionId, request: new Request(url, request), url }
+}
+
+export async function isFormAction(request: Request) {
+  if (request.method !== 'POST') return false
+  if (!request.headers.get('content-type')?.startsWith('multipart/form-data')) return false
+  const formData = await request.clone().formData()
+  return [...formData.keys()].some((key) => key.startsWith('$ACTION_'))
+}
+
+// After an action the page renders as a GET: the app's routes need not know
+// about server actions.
+export function asGet(request: Request, url: URL) {
+  const headers = new Headers(request.headers)
+  headers.delete('content-type')
+  headers.delete('content-length')
+  return new Request(url, { method: 'GET', headers })
+}

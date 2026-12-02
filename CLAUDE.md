@@ -1,0 +1,60 @@
+# Spunto Boiler
+
+A Hono app whose pages are React Server Components, built by Vite: the framework `@spunto/boiler`
+(`packages/boiler`), an example app (`examples/carnet`) and its site, https://boiler.spunto.net (`site/`, built
+with Boiler itself). README.md says what is where. Public repository, MIT: write as for strangers.
+
+## Rules
+
+- **Plain Hono.** `createApp()` is `new Hono()` plus one renderer middleware; `route()` is a Hono handler or
+  middleware; `openapi()` reads `app.routes`. Never a subclass, never a wrapper the user has to learn: what Hono
+  documents must keep working.
+- **The runtime is small and read.** `packages/boiler/src/runtime/` starts from `@vitejs/plugin-rsc`'s starter
+  (`entry.ssr.tsx`, `entry.browser.tsx`, `error-boundary.tsx`); what Boiler changed there is commented. Keep the
+  whole package under a thousand lines.
+- **Wire conventions are a contract** with apps already deployed (an old tab talks to a new server): `?__rsc`,
+  `x-rsc-action`, `$ACTION_` fields, `?__nojs`, `data-reload`. Add, don't rename.
+- **Types are a feature.** `route()`'s response check and `hc` inference are tested by type tests
+  (`packages/boiler/test`, `npm run typecheck`): a change that makes them `any` is a regression even if it compiles.
+- **The docs are part of the change.** A behaviour that changes or appears updates `site/content/docs/*.mdx`
+  (and `reference.mdx` for an export); `llms.txt` and the search read them.
+- **The home page is the brand kit's** (`@spunto/brand-kit`, product `boiler`, in coderhammer/spunto
+  `packages/brand-kit`): its words and figures change there, as a new edition, then a version bump here.
+- Comments say why, in English, in the voice of the existing code.
+
+## Working on it
+
+```sh
+npm ci && npm run build     # the package (tsc), the example, the site
+npm test                    # the package's tests (vitest): validation, OpenAPI
+npm run typecheck           # the package, its type tests, the example, the site
+```
+
+Nothing about rendering, navigation or actions is proven without a browser: drive the build (:3000 / :3001) with
+Playwright (`npx playwright install chromium`), JavaScript on and off (`?__nojs`).
+
+## Run it (Spunto worker)
+
+The Spunto project « Spunto Boiler » starts everything by itself (`scripts/init.sh`, `scripts/start.sh`, under
+process-compose: `pc attach`, `pc process logs <process> -f`):
+
+| | |
+|---|---|
+| `:3000` | **the site's build**, as boiler.spunto.net serves it (`boiler start`): the link to give the human who tests |
+| `:3001` | **the example's build** (`examples/carnet`) |
+| `:5173` | the site in dev (Vite, hot reload): to iterate |
+| `:5174` | the example in dev |
+| `package` | `tsc --watch` of `packages/boiler`: the dev servers import its `dist/` |
+
+Iterate on the dev servers; the `Stop` hook (`scripts/stop-hook.sh`) rebuilds :3000 / :3001 at the end of each
+turn when their sources changed. After a change of dependencies: `bash scripts/catch-up.sh --no-pull`.
+A second instance: another port (`PORT=3100 npx boiler start` in a built app, `npx vite --port 5180`).
+
+## Release and deploy
+
+- **npm**: a tag `v<version>` (= `packages/boiler/package.json`) → `.github/workflows/release.yml`: tests, then
+  `@spunto/boiler` published with provenance (npm trusted publishing, no token) and a GitHub release.
+- **The site**: every push to `main` touching it → `.github/workflows/site.yml` pushes
+  `europe-west1-docker.pkg.dev/mythic-emissary-382620/boiler/app:latest`; Spunto Cloud (org Hammerbot, project
+  « Spunto Boiler », service `site`, port 8080, `/healthz`) is switched to it by the org's deployer within ~2 min
+  (coderhammer/work, `cloud-deployer/`). The site uses the workspace's package, not the npm one.

@@ -1,0 +1,83 @@
+---
+title: Reference
+description: Everything @spunto/boiler exports.
+section: Internals
+order: 41
+---
+
+## `@spunto/boiler`
+
+### `createApp(options?)`
+
+A `Hono` app with `c.render`. Generic like `Hono`: `createApp<{ Bindings: …; Variables: … }>()`.
+
+| Option | |
+|---|---|
+| `layout` | `ComponentType<LayoutProps>` — the document around every page; a minimal one by default |
+| `lang` | the default layout's `<html lang>`, `en` |
+
+### `c.render(page, props?)`
+
+Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
+
+| Prop | |
+|---|---|
+| `title` | `<title>`, `og:title` |
+| `description` | `<meta name="description">`, `og:description` |
+| `status` | the response's status |
+
+### `Meta`
+
+`<Meta title description />` — the SEO tags, for a layout's `<head>`.
+
+### Types
+
+`PageProps`, `LayoutProps` (`PageProps` without `status`, plus `children`), `AppOptions`.
+
+## `@spunto/boiler/api`
+
+### `route(spec, handler)` / `route(spec)`
+
+| Spec | |
+|---|---|
+| `param`, `query`, `header`, `cookie` | `z.object(...)` — validated, typed in `c.req.valid(...)`, documented as parameters |
+| `json` | any Zod schema — the JSON body |
+| `form` | `z.object(...)` — a form body |
+| `responses` | `{ [status]: schema \| { schema?, description?, contentType? } }` |
+| `summary`, `description`, `tags`, `operationId`, `deprecated` | the operation's description |
+| `hidden` | leave it out of the document |
+
+With a handler, it is a Hono handler whose return must be one of the declared responses (`RouteResponse<typeof spec>`); without, a middleware. A failed validation answers `400 { error, issues }` (`ValidationError`).
+
+### `openapi(app, options)`
+
+The OpenAPI 3.1 document of the routes `route()` describes in `app`. Options: `title`, `version` (`1.0.0`), `description`, `basePath` (announced in `servers`).
+
+### `docs(api, options)`
+
+Adds `GET /openapi.json` and `GET /docs` to `api`. Same options; `basePath` defaults to `/api`.
+
+### `z`
+
+Zod 4, re-exported.
+
+## `@spunto/boiler/vite`
+
+### `boiler(options?)`
+
+| Option | |
+|---|---|
+| `app` | the module whose default export is the app, `src/app.tsx` |
+| `allowedHosts` | hosts the dev and preview servers accept besides localhost, `['.spunto.net']`; `true` for any |
+
+## `boiler start`
+
+Serves `dist/` (after `vite build`): the static files of `dist/client`, then the app. `PORT` (3000), `HOST` (0.0.0.0).
+
+## Conventions on the wire
+
+| | |
+|---|---|
+| `?__rsc` | answer the page's RSC payload instead of HTML |
+| `x-rsc-action` | the id of a server action called from JS |
+| `?__nojs` | serve the page without its scripts (to try it without JS) |

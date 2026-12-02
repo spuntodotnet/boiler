@@ -1,0 +1,57 @@
+{
+  "name": "@spunto/boiler",
+  "version": "0.1.0",
+  "description": "A Hono app whose pages are React Server Components, built by Vite. Zod-validated API, OpenAPI generated, server actions.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://boiler.spunto.net",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spuntodotnet/boiler.git",
+    "directory": "packages/boiler"
+  },
+  "bugs": "https://github.com/spuntodotnet/boiler/issues",
+  "keywords": ["react", "react-server-components", "rsc", "hono", "vite", "zod", "openapi", "framework", "spunto"],
+  "engines": { "node": ">=22" },
+  "files": ["dist", "README.md", "LICENSE"],
+  "bin": { "boiler": "./dist/bin/boiler.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./api": { "types": "./dist/api.d.ts", "default": "./dist/api.js" },
+    "./vite": { "types": "./dist/vite.d.ts", "default": "./dist/vite.js" },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/bin/boiler.js",
+    "clean": "rm -rf dist",
+    "dev": "tsc -p tsconfig.json --watch",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "rsc-html-stream": "^0.0.8"
+  },
+  "peerDependencies": {
+    "hono": "^4.12.5",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "vite": "^8.4.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

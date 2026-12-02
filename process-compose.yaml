@@ -1,0 +1,78 @@
+# What runs on a Spunto worker, under process-compose: started by scripts/start.sh, driven by `pc`.
+#   pc attach                         every process, its state and its logs
+#   pc process logs site-dev -f       follow one
+#   pc process restart example-dev    restart one
+# Two audiences:
+# - the BUILDS, as production serves them (`boiler start` on a copy of `vite build`): :3000 the site
+#   (boiler.spunto.net), :3001 the example. What the human who tests opens. scripts/start.sh rebuilds them when
+#   their sources change, copies the build into .serve/<app>/<a|b>, switches .serve/<app>/current and restarts the
+#   process.
+# - the DEV servers (Vite, hot reload): :5173 the site, :5174 the example; `package` recompiles @spunto/boiler
+#   (tsc --watch) under them. For whoever iterates.
+version: "0.5"
+log_location: ${HOME}/.process-compose/logs/all.log
+log_configuration:
+  disable_json: true
+  no_color: true
+
+processes:
+  package:
+    command: npx tsc -p tsconfig.json --watch --preserveWatchOutput
+    working_dir: packages/boiler
+    availability:
+      restart: on_failure
+      backoff_seconds: 2
+
+  site-dev:
+    command: npx vite --host 0.0.0.0 --port 5173 --strictPort
+    working_dir: site
+    availability:
+      restart: on_failure
+      backoff_seconds: 2
+    readiness_probe:
+      exec:
+        command: "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5173'"
+      period_seconds: 1
+      failure_threshold: 120
+
+  example-dev:
+    command: npx vite --host 0.0.0.0 --port 5174 --strictPort
+    working_dir: examples/carnet
+    availability:
+      restart: on_failure
+      backoff_seconds: 2
+    readiness_probe:
+      exec:
+        command: "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5174'"
+      period_seconds: 1
+      failure_threshold: 120
+
+  site:
+    command: bash -c 'cd .serve/site/current && exec node ../../../packages/boiler/dist/bin/boiler.js start'
+    environment:
+      - PORT=3000
+    availability:
+      restart: always
+      backoff_seconds: 2
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3000
+        path: /healthz
+      period_seconds: 1
+      failure_threshold: 120
+
+  example:
+    command: bash -c 'cd .serve/example/current && exec node ../../../packages/boiler/dist/bin/boiler.js start'
+    environment:
+      - PORT=3001
+    availability:
+      restart: always
+      backoff_seconds: 2
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3001
+        path: /healthz
+      period_seconds: 1
+      failure_threshold: 120

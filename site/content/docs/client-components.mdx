@@ -1,0 +1,45 @@
+---
+title: Client components
+description: What runs in the browser, and only that.
+section: Guides
+order: 12
+---
+
+A file that starts with `'use client'` is a client component module: its components are rendered on the server too (in the HTML) and **hydrated** in the browser, with state, effects and event handlers.
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+
+export function LikeButton(props: { initialLikes: number }) {
+  const [likes, setLikes] = useState(props.initialLikes)
+  return <button onClick={() => setLikes(likes + 1)}>♥ {likes}</button>
+}
+```
+
+Use it from a server component like any component. Its props must be serializable (strings, numbers, plain objects, arrays, dates, promises, server actions…): they travel in the RSC payload.
+
+```tsx
+export async function Article({ slug }: { slug: string }) {
+  const article = await articles.get(slug)
+  return (
+    <article>
+      <h1>{article.title}</h1>
+      <LikeButton initialLikes={article.likes} />
+    </article>
+  )
+}
+```
+
+## What the browser receives
+
+React DOM (about 77 kB gzipped) and the code of the client components the page uses. Server components, their imports, your data layer, your markdown or syntax highlighting libraries: none of it. Check it with `vite build`: the client bundle is in `dist/client/assets`.
+
+## Calling your API
+
+From a client component, call your own API with Hono's typed client — see [API routes](/docs/api#a-typed-client). Or use a [server action](/docs/server-actions).
+
+## Libraries
+
+React libraries that use state or effects must be used from client components. A library that ships TypeScript source or untranspiled JSX may need to be compiled by Vite for the server builds: add it to `ssr.noExternal` and to `environments.rsc.resolve.noExternal` / `environments.ssr.resolve.noExternal` in `vite.config.ts` (this site does it for Spunto's brand kit).

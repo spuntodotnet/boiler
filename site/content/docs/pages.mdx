@@ -1,0 +1,80 @@
+---
+title: Pages and layouts
+description: A page is a Hono route that renders server components with c.render.
+section: Guides
+order: 10
+---
+
+## A page is a route
+
+```tsx
+app.get('/', (c) => c.render(<Home />, { title: 'Home' }))
+```
+
+`c.render(node, props)` renders `node` inside the layout, as HTML on a first visit and as an RSC payload when the browser navigates (see [How it works](/docs/how-it-works)). It returns a `Response`, so anything Hono does around a handler still applies: middlewares, headers, cookies, `c.redirect()`.
+
+Its props:
+
+| Prop | |
+|---|---|
+| `title` | the page's `<title>` and `og:title` |
+| `description` | `<meta name="description">` and `og:description` |
+| `status` | the HTTP status of the response (`404`…) |
+
+Route parameters, query, headers: read them from the context, then pass what the page needs as props.
+
+```tsx
+app.get('/articles/:slug', async (c) => {
+  const article = await articles.get(c.req.param('slug'))
+  if (!article) return c.notFound()
+  return c.render(<ArticlePage article={article} />, {
+    title: `${article.title} — My blog`,
+    description: article.excerpt,
+  })
+})
+```
+
+## Not found
+
+`app.notFound()` is the place for your 404 page; give it the status:
+
+```tsx
+app.notFound((c) => c.render(<NotFound />, { title: 'Page not found', status: 404 }))
+```
+
+## The layout
+
+The layout is the document around every page: `<html>`, `<head>`, styles, navigation. It receives the page as `children`, with its `title` and `description`. `Meta` writes the SEO tags.
+
+```tsx
+import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
+import './styles.css' // CSS imported by a server component is injected in the page
+
+function Layout(props: LayoutProps) {
+  return (
+    <html lang="en">
+      <head>
+        <meta charSet="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <Meta title={props.title} description={props.description} />
+      </head>
+      <body>
+        <nav><a href="/">Home</a></nav>
+        {props.children}
+      </body>
+    </html>
+  )
+}
+
+const app = createApp({ layout: Layout })
+```
+
+Without one, a minimal layout is used (`createApp({ lang: 'fr' })` sets its `lang`).
+
+## Navigation
+
+Links are plain `<a href>`. Once the page is hydrated, Boiler intercepts same-origin links: a click fetches the next page's RSC payload (`?__rsc`) and React swaps the tree in place — client components keep their state where the tree hasn't changed, and the browser's history works. Without JavaScript, links are just links.
+
+## CSS and assets
+
+Import CSS from any component, server or client: it is injected where needed. Files in `public/` are served as is. Images and other assets imported from a component get a hashed URL.

@@ -1,0 +1,65 @@
+---
+title: Server actions
+description: Functions marked 'use server', called from forms and buttons — with or without JavaScript.
+section: Guides
+order: 13
+---
+
+A module that starts with `'use server'` exports **server actions**: functions that run on the server but can be passed to the browser — as a form's `action`, or called from a client component.
+
+```ts
+'use server'
+
+import { z } from 'zod'
+import { newsletter } from './server/services'
+
+const Input = z.object({ email: z.email({ error: 'Invalid email address' }) })
+
+export type State = { ok: boolean; message: string } | null
+
+export async function subscribe(_prev: State, formData: FormData): Promise<State> {
+  const parsed = Input.safeParse({ email: formData.get('email') })
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message }
+  const count = await newsletter.subscribe(parsed.data.email)
+  return { ok: true, message: `Subscribed (${count} so far).` }
+}
+```
+
+## A form
+
+With `useActionState`, the form shows the action's result and its pending state:
+
+```tsx
+'use client'
+
+import { useActionState } from 'react'
+import { subscribe } from '../actions'
+
+export function NewsletterForm() {
+  const [state, action, pending] = useActionState(subscribe, null)
+  return (
+    <form action={action}>
+      <input name="email" placeholder="you@example.com" />
+      <button disabled={pending}>Subscribe</button>
+      {state && <p>{state.message}</p>}
+    </form>
+  )
+}
+```
+
+A plain server component can also use an action directly: `<form action={subscribe}>`.
+
+## Without JavaScript
+
+Before hydration — or with JavaScript off — the form is a real HTML form: it posts to the page, Boiler runs the action, then renders the page with the action's result. Try any page with `?__nojs` appended to its URL: the page is served without its scripts.
+
+## How it fits with your routes
+
+Your routes don't declare anything for actions. Boiler runs the action **before** your app sees the request, then hands your app a `GET` of the same URL: the page renders after the action, with its effects, in a single round trip. The same applies when an action is called from JavaScript.
+
+## Actions or API?
+
+- **An action** is the shortest path from a form to your services, and it keeps working without JavaScript. It isn't a public contract: its URL and encoding are React's.
+- **An [API route](/docs/api)** is a contract: documented, typed, callable by anyone (other apps, mobile, scripts).
+
+Both can share the same Zod schema and the same service, as above.

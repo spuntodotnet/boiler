@@ -1,0 +1,50 @@
+---
+title: Deployment
+description: vite build, then boiler start — or a Docker image.
+section: Production
+order: 30
+---
+
+## Build and start
+
+```sh
+npm run build   # vite build: dist/client (the browser's files), dist/rsc and dist/ssr (the server)
+npm start       # boiler start
+```
+
+`boiler start` serves `dist/client` as static files and hands every other request to your app. It runs React in production mode (set `NODE_ENV` yourself only if you know why). Environment:
+
+| | |
+|---|---|
+| `PORT` | port to listen on, `3000` |
+| `HOST` | address to listen on, `0.0.0.0` |
+
+It stops cleanly on `SIGTERM`. Add a health route for your orchestrator: `app.get('/healthz', (c) => c.text('ok'))`.
+
+## Docker
+
+```dockerfile
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:24-slim
+WORKDIR /app
+ENV NODE_ENV=production PORT=8080
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+EXPOSE 8080
+CMD ["npx", "boiler", "start"]
+```
+
+`@spunto/boiler` must be a regular dependency (not a dev one): it serves the build. The server build bundles React and your code; the production `node_modules` only holds what it imports at run time. The example app's image runs in about 45 MB of memory.
+
+If your server reads files at run time (content, data), copy them into the image too and read them relative to `process.cwd()`.
+
+## Where to run it
+
+Anywhere Node runs a long-lived process: a VM, a container platform, [Spunto Cloud](https://cloud.spunto.net) (this site runs there: one image, a health path, the domain). It is not a static export and not (yet) an edge function: see the [FAQ](/docs/faq).

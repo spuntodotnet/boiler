@@ -1,0 +1,36 @@
+{
+  "name": "boiler-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "boiler start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@spunto/boiler": "*",
+    "@spunto/brand-kit": "^0.13.0",
+    "@spunto/design-system": "^0.97.0",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@mdx-js/rollup": "^3",
+    "@shikijs/rehype": "^4.6.0",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "rehype-slug": "^6.0.0",
+    "remark-frontmatter": "^5",
+    "remark-gfm": "^4",
+    "remark-mdx-frontmatter": "^6",
+    "typescript": "^5.9",
+    "vite": "^8.4.1"
+  }
+}

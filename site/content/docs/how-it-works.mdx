@@ -1,0 +1,61 @@
+---
+title: How it works
+description: Three Vite environments, one Hono app, and the RSC protocol between them.
+section: Internals
+order: 40
+---
+
+## Three builds
+
+[`@vitejs/plugin-rsc`](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-rsc) gives Vite three environments, each its own module graph:
+
+| Environment | Runs | Does |
+|---|---|---|
+| `rsc` | the server, with the `react-server` condition | renders your server components to the RSC payload; runs server actions; **your Hono app lives here** |
+| `ssr` | the server | turns an RSC payload into HTML (classic SSR) |
+| `client` | the browser | hydrates the HTML from the payload; re-renders on navigation; calls actions |
+
+`'use client'` and `'use server'` are the boundaries: the `rsc` build replaces a client component by a **reference** (a module id and an export name), which the `ssr` and `client` builds resolve to the real component. The plugin builds the manifests that tie them together.
+
+## One request
+
+```
+browser ──▶ boiler start ──▶ dist/client file?  ──yes──▶ the file
+                         └─▶ the rsc entry
+                               1. a server action? run it (see below)
+                               2. your Hono app: middlewares, route, c.render(<Page/>)
+                               3. c.render: <Layout>{page}</Layout> ─▶ RSC payload
+                                    ├─ ?__rsc  ─▶ the payload as is (navigation)
+                                    └─ else    ─▶ ssr: HTML, with the payload inlined
+                                                   in <script> tags for hydration
+```
+
+On the first visit the browser gets HTML, streamed as it renders (Suspense boundaries fill in later in the same response), plus the payload it needs to hydrate the client components — no second request.
+
+On navigation, the browser fetches the same URL with `?__rsc` and gets only the payload: React reconciles the new tree with the current one, so client components that stay in place keep their state.
+
+## Server actions
+
+An action call — from JavaScript (`x-rsc-action` header) or a form posted without it (`$ACTION_` fields) — is handled by the entry **before** your app: the action runs, then the entry passes your app a `GET` of the same URL, and the result travels with the page's new payload. One round trip, and your routes never see an action's `POST`.
+
+## `c.render`
+
+`createApp()` is `new Hono()` plus one middleware that sets Hono's renderer (`c.setRenderer`) to Boiler's. What the entry learned about the request (payload or HTML, an action's result) reaches it through an `AsyncLocalStorage`, so `c.render` takes only the page and its props.
+
+## Dev
+
+`vite` runs the three environments in one process, with module runners for the server ones. Editing a client component hot-reloads it in place; editing a server component re-fetches the page's payload and reconciles it, keeping client state. The server entry and your app reload with it.
+
+## What Boiler is, in files
+
+| | |
+|---|---|
+| `vite.ts` | the plugin: plugin-rsc and plugin-react, the three entries, your app as a virtual module |
+| `runtime/entry.rsc.tsx` | the server entry: actions, then your app |
+| `runtime/render.tsx` | `c.render`: the payload, then SSR |
+| `runtime/entry.ssr.tsx`, `entry.browser.tsx` | SSR and hydration, navigation, action calls (from plugin-rsc's starter) |
+| `index.tsx` | `createApp`, `Meta`, the types |
+| `api.ts` | `route`, `openapi`, `docs` |
+| `bin/boiler.ts` | `boiler start` |
+
+Under a thousand lines in all.

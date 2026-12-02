@@ -1,0 +1,52 @@
+// The Vite plugin: RSC (two module graphs), React, and the framework's entries
+// wired to the user's app.
+import react from '@vitejs/plugin-react'
+import rsc from '@vitejs/plugin-rsc'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { PluginOption } from 'vite'
+
+export type BoilerOptions = {
+  /** the module whose default export is the Hono app; `src/app.tsx` by default */
+  app?: string
+  /** hosts the dev and preview servers accept besides localhost */
+  allowedHosts?: string[] | true
+}
+
+const APP_ID = 'virtual:spunto-boiler/app'
+const runtime = (file: string) => fileURLToPath(new URL(`./runtime/${file}`, import.meta.url))
+
+export default function boiler(options: BoilerOptions = {}): PluginOption[] {
+  const allowedHosts = options.allowedHosts ?? ['.spunto.net']
+  let root = process.cwd()
+  return [
+    rsc({
+      entries: {
+        rsc: runtime('entry.rsc.js'),
+        ssr: runtime('entry.ssr.js'),
+        client: runtime('entry.browser.js'),
+      },
+    }),
+    react(),
+    {
+      name: 'spunto-boiler',
+      config() {
+        // The framework is source code to Vite: neither pre-bundled, nor left
+        // as an external dependency of the server build.
+        const resolve = { noExternal: ['@spunto/boiler'] }
+        return {
+          server: { allowedHosts },
+          preview: { allowedHosts },
+          optimizeDeps: { exclude: ['@spunto/boiler'] },
+          environments: { rsc: { resolve }, ssr: { resolve } },
+        }
+      },
+      configResolved(config) {
+        root = config.root
+      },
+      resolveId(id) {
+        if (id === APP_ID) return path.resolve(root, options.app ?? 'src/app.tsx')
+      },
+    },
+  ]
+}

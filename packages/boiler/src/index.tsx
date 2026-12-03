@@ -1,5 +1,5 @@
 // @spunto/boiler: a Hono app whose pages are React Server Components.
-import { type Env, Hono } from 'hono'
+import { type Context, type Env, Hono } from 'hono'
 import type { ComponentType, ReactNode } from 'react'
 import { renderPage } from './runtime/render.js'
 
@@ -12,11 +12,19 @@ export type PageProps = {
   status?: number
 }
 
-export type LayoutProps = Omit<PageProps, 'status'> & { children: ReactNode }
+export type LayoutProps<E extends Env = any> = Omit<PageProps, 'status'> & {
+  children: ReactNode
+  /**
+   * the request's Hono context, as the handler had it: a cookie, a header,
+   * `c.get()`. Passed rather than read with `getContext()`, which needs an
+   * `AsyncLocalStorage` that follows every `await` (StackBlitz's doesn't).
+   */
+  c: Context<E>
+}
 
-export type AppOptions = {
+export type AppOptions<E extends Env = any> = {
   /** the document around every page: `<html>`, `<head>`, styles, navigation… */
-  layout?: ComponentType<LayoutProps>
+  layout?: ComponentType<LayoutProps<E>>
   /** `<html lang>` of the default layout, `en` by default */
   lang?: string
 }
@@ -58,13 +66,18 @@ function defaultLayout(lang: string) {
  * The app: a plain `Hono`, whose `c.render(<Page />, { title })` renders a page
  * as Server Components, inside the layout.
  */
-export function createApp<E extends Env = Env>(options: AppOptions = {}) {
-  const Layout = options.layout ?? defaultLayout(options.lang ?? 'en')
+export function createApp<E extends Env = Env>(options: AppOptions<E> = {}) {
+  const Layout: ComponentType<LayoutProps<E>> = options.layout ?? defaultLayout(options.lang ?? 'en')
   const app = new Hono<E>()
   app.use(async (c, next) => {
     c.setRenderer((page, props) => {
       const { status, ...meta } = props ?? {}
-      return renderPage(<Layout {...meta}>{page}</Layout>, status)
+      return renderPage(
+        <Layout {...meta} c={c}>
+          {page}
+        </Layout>,
+        status,
+      )
     })
     await next()
   })

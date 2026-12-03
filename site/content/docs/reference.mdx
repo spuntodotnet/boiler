@@ -32,7 +32,7 @@ Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
 
 ### Types
 
-`PageProps`, `LayoutProps` (`PageProps` without `status`, plus `children`), `AppOptions`.
+`PageProps`, `LayoutProps<Env>` (`PageProps` without `status`, plus `children` and `c`, the request's Hono `Context<Env>`), `AppOptions`.
 
 ## `@spunto/boiler/api`
 

@@ -46,17 +46,15 @@ app.post(
 
 `route()` validates the form like any input, and `hidden: true` leaves it out of the OpenAPI document.
 
-## The request, in a server component
+## The request, in the layout
 
-The layout shows the cart's count on every page. It reads the cookie with Hono's own [context storage](https://hono.dev/docs/middleware/builtin/context-storage) — one middleware, and `getContext()` works in any server component the page renders:
+The layout shows the cart's count on every page. It receives the request's Hono context as `c`, and reads the cookie with it, like a handler:
 
 ```tsx
-app.use(contextStorage()) // in app.tsx
-
-function CartLink() {
-  const n = count(readCart(getContext()))
-  return <a href="/cart">Cart <span className="badge">{n}</span></a>
-}
+<header className="bar">
+  <a href="/" className="brand">Comptoir</a>
+  <CartLink n={count(readCart(props.c))} />
+</header>
 ```
 
 ## The numbers

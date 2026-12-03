@@ -1,6 +1,6 @@
 {
   "name": "@spunto/boiler",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Hono app whose pages are React Server Components, built by Vite. Zod-validated API, OpenAPI generated, server actions.",
   "type": "module",
   "license": "MIT",
@@ -19,6 +19,7 @@
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./api": { "types": "./dist/api.d.ts", "default": "./dist/api.js" },
     "./vite": { "types": "./dist/vite.d.ts", "default": "./dist/vite.js" },
+    "./navigation": { "types": "./dist/navigation.d.ts", "default": "./dist/navigation.js" },
     "./package.json": "./package.json"
   },
   "publishConfig": { "access": "public" },

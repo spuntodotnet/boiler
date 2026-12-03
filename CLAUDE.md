@@ -13,7 +13,8 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   (`entry.ssr.tsx`, `entry.browser.tsx`, `error-boundary.tsx`); what Boiler changed there is commented. Keep the
   whole package under a thousand lines.
 - **Wire conventions are a contract** with apps already deployed (an old tab talks to a new server): `?__rsc`,
-  `x-rsc-action`, `$ACTION_` fields, `?__nojs`, `data-reload`. Add, don't rename.
+  `x-rsc-action`, `$ACTION_` fields, `?__nojs`, `data-reload`, `data-navigating`, and the exports of
+  `@spunto/boiler/navigation`. Add, don't rename.
 - **Types are a feature.** `route()`'s response check and `hc` inference are tested by type tests
   (`packages/boiler/test`, `npm run typecheck`): a change that makes them `any` is a regression even if it compiles.
 - **The docs are part of the change.** A behaviour that changes or appears updates `site/content/docs/*.mdx`
@@ -27,11 +28,13 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
 ```sh
 npm ci && npm run build     # the package (tsc), the example, the site
 npm test                    # the package's tests (vitest): validation, OpenAPI
-npm run typecheck           # the package, its type tests, the example, the site
+npm run typecheck           # the package, its type tests, the example, the site, the e2e fixture
+npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example
 ```
 
-Nothing about rendering, navigation or actions is proven without a browser: drive the build (:3000 / :3001) with
-Playwright (`npx playwright install chromium`), JavaScript on and off (`?__nojs`).
+Nothing about rendering, navigation or actions is proven without a browser: a behaviour of the runtime gets a spec in
+`tests/e2e` (the fixture app, `tests/e2e/fixture`, has slow pages, anchors, a JSON route and client components in its
+layout; `npx playwright install chromium` once), JavaScript on and off. CI runs them on every PR.
 
 ## Run it (Spunto worker)
 

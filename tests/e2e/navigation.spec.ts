@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+
+const base = 'http://127.0.0.1:4310'
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(`${base}/a`)
+  await expect(page.locator('#indicator')).toHaveText('idle') // hydrated
+})
+
+test('a link fetches the RSC payload, not the document, and keeps client state', async ({ page }) => {
+  await page.click('#counter')
+  await page.click('#counter')
+  const documents: string[] = []
+  page.on('request', (r) => r.resourceType() === 'document' && documents.push(r.url()))
+  const rsc = page.waitForRequest((r) => r.url().endsWith('/b?__rsc='))
+  await page.click('nav >> text=B')
+  await rsc
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await expect(page).toHaveTitle('B')
+  await expect(page.locator('#counter')).toHaveText('2')
+  expect(documents).toEqual([])
+})
+
+test('useNavigation() and data-navigating while the next page renders', async ({ page }) => {
+  await page.click('nav >> text=Slow')
+  await expect(page.locator('#indicator')).toHaveText('going to /slow')
+  await expect(page.locator('html')).toHaveAttribute('data-navigating', '')
+  await expect(page.locator('h1')).toHaveText('Page A') // the current page stays until the next is ready
+  await expect(page.locator('h1')).toHaveText('Page Slow')
+  await expect(page.locator('#indicator')).toHaveText('idle')
+  await expect(page.locator('html')).not.toHaveAttribute('data-navigating')
+})
+
+test('a newer navigation wins over a slower, older one', async ({ page }) => {
+  await page.click('nav >> text=Slow')
+  await expect(page.locator('#indicator')).toHaveText('going to /slow')
+  await page.click('nav >> text=B')
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await page.waitForTimeout(2000) // past the slow page's answer
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await expect(page).toHaveURL(`${base}/b`)
+  await expect(page.locator('#indicator')).toHaveText('idle')
+})
+
+test('navigate() goes like a link', async ({ page }) => {
+  await page.click('#go-b')
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await expect(page).toHaveURL(`${base}/b`)
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Page A')
+})
+
+test('a link with a #hash shows its target; a new page starts at its top', async ({ page }) => {
+  await page.click('nav >> text=Long end')
+  await expect(page.locator('h1')).toHaveText('Page Long')
+  await expect(page.locator('#end')).toBeInViewport()
+  await page.evaluate(() => scrollTo(0, 2000))
+  await page.click('nav >> text=B') // the nav sits at the top: scroll back to reach it
+  await expect(page.locator('h1')).toHaveText('Page B')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('a link to something that is not a page loads it for real', async ({ page }) => {
+  await page.click('nav >> text=JSON')
+  await expect(page).toHaveURL(`${base}/data.json`)
+  await expect(page.locator('body')).toContainText('"ok":true')
+})
+
+test('data-reload opts out of client-side navigation', async ({ page }) => {
+  const document = page.waitForRequest((r) => r.resourceType() === 'document' && r.url() === `${base}/b`)
+  await page.click('nav >> text=B (reload)')
+  await document
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await expect(page.locator('#counter')).toHaveText('0')
+})

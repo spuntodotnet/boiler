@@ -1,0 +1,75 @@
+---
+title: Navigation
+description: What happens between page A and page B, and how to show it.
+section: Guides
+order: 14
+---
+
+Links are plain `<a href>`. Once the page is hydrated, Boiler takes over same-origin links: going from page A to page B fetches **B's RSC payload** and swaps it in, without reloading the document. Without JavaScript, links are just links — the server renders the same pages either way.
+
+## From A to B
+
+1. **A click on a link** to another path or query of the same site is intercepted (left click only; not with ⌘/Ctrl/Alt/Shift, not `target="_blank"`, `download` or `data-reload`). `history.pushState(B)` follows, so the address bar and the history are right at once.
+2. **The browser fetches `B?__rsc`.** On the server it is an ordinary request through your Hono app — middlewares, the route, `c.render(<PageB />)` — answered as an RSC payload instead of HTML.
+3. **A stays on screen, interactive, until B is ready** (a React transition): no blank page. Sections of B inside `<Suspense>` stream in as on a first visit.
+4. **React reconciles A's tree with B's**: a client component that stays in place keeps its state (a search box in the layout keeps what you typed); one that goes away loses it.
+5. **The new page shows its top**, or the element of its `#hash` (`/docs/api#a-typed-client`). Back and forward keep the scroll where it is.
+
+A link that only changes the `#hash` of the current page isn't a navigation: the browser scrolls, nothing is fetched.
+
+## A newer click wins
+
+Click B, then C before B has answered: B's request is aborted, and only C reaches the screen — whatever order the answers come in. If B was already rendering (its payload handed to React, a slow part still streaming), React drops it for C by itself.
+
+## Showing that a page is on its way
+
+`useNavigation()` from `@spunto/boiler/navigation`, in a client component:
+
+```tsx
+'use client'
+
+import { useNavigation } from '@spunto/boiler/navigation'
+
+export function Progress() {
+  const { pending, url } = useNavigation()
+  return <div className="progress" data-active={pending || undefined} title={url ?? undefined} />
+}
+```
+
+`pending` is true from the click until the new page is on screen; `url` is where it goes. On the server it is always `{ pending: false, url: null }`.
+
+For CSS alone, the same state is on the document: `<html data-navigating>` while a navigation is under way.
+
+```css
+html[data-navigating] main { opacity: 0.6; transition: opacity 0.2s 0.15s; }
+```
+
+The bar under this site's header is the first snippet, with this CSS:
+
+```css
+.progress { position: absolute; bottom: 0; left: 0; height: 2px; width: 0; background: var(--signal); opacity: 0; }
+.progress[data-active] { width: 85%; opacity: 1; transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1); }
+```
+
+## Navigating from code
+
+```tsx
+'use client'
+
+import { navigate } from '@spunto/boiler/navigation'
+
+<button onClick={() => navigate('/articles/hello')}>Read it</button>
+navigate('/search?q=boiler', { replace: true }) // replaces the history entry
+```
+
+`navigate(href)` goes like a click on a link (another origin: a normal page load). `history.pushState` and `replaceState` from any code — a router library, your own — navigate the same way.
+
+## When the browser takes over
+
+- **`data-reload`** on a link: a full page load, when you want one.
+- **Not a page**: when the answer isn't an RSC payload — a JSON route, a file, an HTML page served by a route of its own like `/api/docs` — the browser loads it for real.
+- **An error**: if the request fails (network, server down), the browser loads the page itself and shows what it gets.
+
+## Not (yet) there
+
+No prefetching and no client cache: every navigation asks the server, back and forward included. The whole page — layout included — is rendered for each navigation; nested layouts that the server skips are on the [roadmap](/docs/faq#whats-missing).

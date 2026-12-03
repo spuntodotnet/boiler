@@ -10,6 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
+import { navigationEnded, navigationStarted } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
 
 async function main() {
@@ -17,6 +18,13 @@ async function main() {
   // from outside of `BrowserRoot` component (e.g. server function call, navigation, hmr)
   let setPayload: (v: RscPayload) => void
   let scrollPending = false
+  // Only the latest fetch of a page may put it on screen. A newer one aborts
+  // an older one still waiting for its answer; once handed to React, a page is
+  // never aborted (its stream would end in an error): React drops it for the
+  // newer state by itself.
+  let waiting: AbortController | undefined
+  let latest = 0
+  let shown = 0 // the fetch whose page was last handed to React
 
   // deserialize RSC stream back to React VDOM for CSR
   const initialPayload = await createFromReadableStream<RscPayload>(
@@ -32,8 +40,10 @@ async function main() {
       setPayload = (v) => React.startTransition(() => setPayload_(v))
     }, [setPayload_])
 
-    // after a navigation, once the new page is on screen: its top, or its #hash
+    // after a navigation, once the new page is on screen: it is over, and the
+    // page shows its top, or its #hash
     React.useLayoutEffect(() => {
+      if (shown === latest) navigationEnded() // not while a newer one is under way
       if (!scrollPending) return
       scrollPending = false
       const id = decodeURIComponent(window.location.hash.slice(1))
@@ -44,27 +54,42 @@ async function main() {
 
     // re-fetch/render on client side navigation
     React.useEffect(() => {
-      return listenNavigation((scroll) => fetchRscPayload(scroll))
+      return listenNavigation((scroll) => fetchRscPayload({ scroll, navigation: true }))
     }, [])
 
     return payload.root
   }
 
   // re-fetch RSC and trigger re-rendering
-  // `scroll`: after a link or pushState, show the top of the new page (or its
-  // #hash); on back/forward and on HMR, leave the scroll where it is.
-  async function fetchRscPayload(scroll = false) {
-    const renderRequest = createRscRenderRequest(window.location.href)
-    const response = await fetch(renderRequest)
-    // not a page of the app (a file, JSON, an HTML page served by a route of
-    // its own): let the browser load it
-    if (!response.headers.get('content-type')?.startsWith('text/x-component')) {
+  // `navigation`: a link, history.pushState/replaceState or back/forward — it
+  // shows in useNavigation() and data-navigating until the page is on screen
+  // (not HMR). `scroll`: after a link or pushState, show the top of the new
+  // page (or its #hash); on back/forward and on HMR, leave the scroll as is.
+  async function fetchRscPayload(options: { scroll?: boolean; navigation?: boolean } = {}) {
+    const id = ++latest
+    waiting?.abort()
+    const controller = (waiting = new AbortController())
+    if (options.navigation) navigationStarted(window.location.href)
+    try {
+      const response = await fetch(createRscRenderRequest(window.location.href), { signal: controller.signal })
+      // not a page of the app (a file, JSON, an HTML page served by a route of
+      // its own): let the browser load it
+      if (!response.headers.get('content-type')?.startsWith('text/x-component')) {
+        window.location.reload()
+        return
+      }
+      const payload = await createFromFetch<RscPayload>(Promise.resolve(response))
+      if (id !== latest) return // a newer navigation started meanwhile
+      if (waiting === controller) waiting = undefined
+      scrollPending = Boolean(options.scroll)
+      shown = id
+      setPayload(payload)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      // the network or the server failed: the browser shows it best
+      console.error(error)
       window.location.reload()
-      return
     }
-    const payload = await createFromFetch<RscPayload>(Promise.resolve(response))
-    scrollPending = scroll
-    setPayload(payload)
   }
 
   // register a handler which will be internally called by React

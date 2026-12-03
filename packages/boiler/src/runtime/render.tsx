@@ -22,6 +22,14 @@ export async function renderPage(root: ReactNode, status?: number): Promise<Resp
   const onError = (error: unknown) => {
     if (!context.signal?.aborted) console.error(error)
   }
+  // SSR meets again, rebuilt from the RSC stream, every error of a server
+  // component (marked `environmentName` in dev, `digest` in production): it was
+  // logged above, where it happened, with its true stack. Only SSR's own errors
+  // (a client component's) are logged here.
+  const onSsrError = (error: unknown) => {
+    if (error && typeof error === 'object' && ('environmentName' in error || 'digest' in error)) return
+    onError(error)
+  }
   const rscStream = renderToReadableStream<RscPayload>(payload, {
     temporaryReferences: context.temporaryReferences,
     signal: context.signal,
@@ -41,7 +49,7 @@ export async function renderPage(root: ReactNode, status?: number): Promise<Resp
     formState: context.formState,
     debugNojs: context.nojs,
     signal: context.signal,
-    onError,
+    onError: onSsrError,
   })
   return new Response(html.stream, {
     status: html.status ?? status,

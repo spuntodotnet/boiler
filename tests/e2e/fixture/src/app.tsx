@@ -1,7 +1,7 @@
 // The app the e2e tests drive: fast and slow pages, a long page with an
 // anchor, a JSON route, and client components in the layout.
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
-import { Counter, GoButton, Indicator } from './client'
+import { ClientBoom, Counter, GoButton, Indicator } from './client'
 
 function Layout(props: LayoutProps) {
   return (
@@ -54,5 +54,9 @@ async function Boom(): Promise<never> {
   throw new Error('boom: a real rendering error')
 }
 app.get('/boom', (c) => c.render(<Boom />, { title: 'Boom' }))
+app.get('/boom-route', () => {
+  throw new Error('boom: in a route handler')
+})
+app.get('/boom-client', (c) => c.render(<ClientBoom />, { title: 'Client boom' }))
 
 export default app

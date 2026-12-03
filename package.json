@@ -12,7 +12,8 @@
     "build": "npm run build -w @spunto/boiler && npm run build -w carnet -w boiler-site -w e2e-fixture",
     "test": "npm test -w @spunto/boiler",
     "typecheck": "npm run typecheck -w @spunto/boiler && npm run typecheck -w carnet -w boiler-site -w e2e-fixture",
-    "e2e": "playwright test -c tests/e2e"
+    "e2e": "playwright test -c tests/e2e",
+    "test:traces": "node --test tests/traces.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1"

@@ -48,6 +48,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: In the browser
         run: npm run e2e
+      - name: Production stack traces name the source line
+        run: npm run test:traces
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

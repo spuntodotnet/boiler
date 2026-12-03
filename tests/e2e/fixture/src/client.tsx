@@ -29,3 +29,8 @@ export function GoButton(props: { href: string; replace?: boolean }) {
     </button>
   )
 }
+
+/** Throws while rendering, on the server (SSR) as in the browser. */
+export function ClientBoom(): never {
+  throw new Error('boom: in a client component')
+}

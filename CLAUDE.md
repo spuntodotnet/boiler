@@ -30,6 +30,7 @@ npm ci && npm run build     # the package (tsc), the example, the site
 npm test                    # the package's tests (vitest): validation, OpenAPI
 npm run typecheck           # the package, its type tests, the example, the site, the e2e fixture
 npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example
+npm run test:traces         # a production server's stack traces name the source line, each error logged once
 ```
 
 Nothing about rendering, navigation or actions is proven without a browser: a behaviour of the runtime gets a spec in

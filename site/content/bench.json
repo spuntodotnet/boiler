@@ -1,0 +1,344 @@
+{
+  "measuredAt": "2026-12-03",
+  "commit": "00983b8",
+  "machine": {
+    "cpu": "AMD EPYC",
+    "cores": 2,
+    "node": "v24.22.1",
+    "os": "Linux x64"
+  },
+  "load": {
+    "seconds": 5,
+    "concurrency": 16
+  },
+  "apps": {
+    "carnet": {
+      "pages": [
+        {
+          "path": "/",
+          "label": "Home (one slow section, streamed)",
+          "document": {
+            "bytes": 10019,
+            "gzip": 2950
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250802,
+            "gzip": 77774
+          },
+          "components": {
+            "files": 1,
+            "bytes": 5748,
+            "gzip": 2543
+          },
+          "css": {
+            "files": 1,
+            "bytes": 1895,
+            "gzip": 791
+          },
+          "ttfb": 11.8,
+          "total": 1507.5,
+          "rps": 13,
+          "p50": 1521.6,
+          "p99": 1593.8
+        },
+        {
+          "path": "/articles/hono-and-rsc",
+          "label": "An article",
+          "document": {
+            "bytes": 4829,
+            "gzip": 1470
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250802,
+            "gzip": 77774
+          },
+          "components": {
+            "files": 1,
+            "bytes": 5748,
+            "gzip": 2543
+          },
+          "css": {
+            "files": 1,
+            "bytes": 1895,
+            "gzip": 791
+          },
+          "ttfb": 4.3,
+          "total": 4.4,
+          "rps": 507,
+          "p50": 28.6,
+          "p99": 67.3
+        },
+        {
+          "path": "/api/articles",
+          "label": "API: the articles (JSON)",
+          "document": {
+            "bytes": 676,
+            "gzip": 374
+          },
+          "runtime": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "components": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "css": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "ttfb": 0.7,
+          "total": 0.7,
+          "rps": 3305,
+          "p50": 4.1,
+          "p99": 14.3
+        }
+      ],
+      "buildSeconds": 2.3
+    },
+    "store": {
+      "pages": [
+        {
+          "path": "/",
+          "label": "Catalogue",
+          "document": {
+            "bytes": 19349,
+            "gzip": 2765
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250624,
+            "gzip": 77755
+          },
+          "components": {
+            "files": 1,
+            "bytes": 1674,
+            "gzip": 791
+          },
+          "css": {
+            "files": 1,
+            "bytes": 2210,
+            "gzip": 909
+          },
+          "ttfb": 7,
+          "total": 7,
+          "rps": 211,
+          "p50": 66.6,
+          "p99": 196
+        },
+        {
+          "path": "/?q=coffee&sort=price-asc",
+          "label": "A search",
+          "document": {
+            "bytes": 5662,
+            "gzip": 1856
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250624,
+            "gzip": 77755
+          },
+          "components": {
+            "files": 1,
+            "bytes": 1674,
+            "gzip": 791
+          },
+          "css": {
+            "files": 1,
+            "bytes": 2210,
+            "gzip": 909
+          },
+          "ttfb": 3,
+          "total": 3.1,
+          "rps": 565,
+          "p50": 26,
+          "p99": 66.9
+        },
+        {
+          "path": "/products/aeropress",
+          "label": "A product",
+          "document": {
+            "bytes": 6615,
+            "gzip": 1732
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250624,
+            "gzip": 77755
+          },
+          "components": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "css": {
+            "files": 1,
+            "bytes": 2210,
+            "gzip": 909
+          },
+          "ttfb": 3.1,
+          "total": 3.1,
+          "rps": 588,
+          "p50": 25.1,
+          "p99": 70.8
+        },
+        {
+          "path": "/api/products",
+          "label": "API: the products (JSON)",
+          "document": {
+            "bytes": 1880,
+            "gzip": 784
+          },
+          "runtime": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "components": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "css": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "ttfb": 0.4,
+          "total": 0.4,
+          "rps": 5582,
+          "p50": 2.4,
+          "p99": 8.4
+        }
+      ],
+      "buildSeconds": 2.3
+    },
+    "dashboard": {
+      "pages": [
+        {
+          "path": "/?range=30d",
+          "label": "Dashboard (four streamed panels)",
+          "document": {
+            "bytes": 46837,
+            "gzip": 6995
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250545,
+            "gzip": 77714
+          },
+          "components": {
+            "files": 1,
+            "bytes": 5478,
+            "gzip": 2391
+          },
+          "css": {
+            "files": 1,
+            "bytes": 3518,
+            "gzip": 1326
+          },
+          "ttfb": 8.2,
+          "total": 1408.7,
+          "rps": 13,
+          "p50": 1411.5,
+          "p99": 1473
+        },
+        {
+          "path": "/api/totals?range=30d",
+          "label": "API: the totals (JSON)",
+          "document": {
+            "bytes": 94,
+            "gzip": 102
+          },
+          "runtime": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "components": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "css": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "ttfb": 122.4,
+          "total": 122.4,
+          "rps": 131,
+          "p50": 122.2,
+          "p99": 134.6
+        }
+      ],
+      "buildSeconds": 2.2
+    },
+    "kanban": {
+      "pages": [
+        {
+          "path": "/",
+          "label": "Board",
+          "document": {
+            "bytes": 14609,
+            "gzip": 2408
+          },
+          "runtime": {
+            "files": 1,
+            "bytes": 250643,
+            "gzip": 77739
+          },
+          "components": {
+            "files": 1,
+            "bytes": 1386,
+            "gzip": 708
+          },
+          "css": {
+            "files": 1,
+            "bytes": 1616,
+            "gzip": 718
+          },
+          "ttfb": 6.1,
+          "total": 6.1,
+          "rps": 262,
+          "p50": 55.3,
+          "p99": 153.2
+        },
+        {
+          "path": "/api/cards",
+          "label": "API: the cards (JSON)",
+          "document": {
+            "bytes": 538,
+            "gzip": 242
+          },
+          "runtime": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "components": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "css": {
+            "files": 0,
+            "bytes": 0,
+            "gzip": 0
+          },
+          "ttfb": 0.3,
+          "total": 0.3,
+          "rps": 6269,
+          "p50": 2.2,
+          "p99": 7.5
+        }
+      ],
+      "buildSeconds": 2.6
+    }
+  }
+}

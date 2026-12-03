@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// The builds of the fixture and of the example, served by `boiler start`
+// The builds of the fixture and of the examples, served by `boiler start`
 // (`npm run build` first).
 const start = (dir: string, port: number) => ({
   command: `node ${new URL('../../packages/boiler/dist/bin/boiler.js', import.meta.url).pathname} start`,
@@ -16,5 +16,11 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   use: { browserName: 'chromium' },
-  webServer: [start('fixture/', 4310), start('../../examples/carnet/', 4311)],
+  webServer: [
+    start('fixture/', 4310),
+    start('../../examples/carnet/', 4311),
+    start('../../examples/store/', 4312),
+    start('../../examples/dashboard/', 4313),
+    start('../../examples/kanban/', 4314),
+  ],
 })

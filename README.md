@@ -20,7 +20,8 @@ export default app
 | | |
 |---|---|
 | `packages/boiler` | the framework, published as `@spunto/boiler`: the Vite plugin (`vite.ts`), the runtime (`runtime/`: server entry, `c.render`, SSR, hydration and navigation), `createApp` (`index.tsx`), `route` / `openapi` / `docs` (`api.ts`), `boiler start` (`bin/`) |
-| `examples/carnet` | an example app: pages, streaming, a typed client, server actions, a 404 page |
+| `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog) |
+| `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
 | `tests/e2e` | the browser tests (Playwright) and their fixture app |
 | `site` | https://boiler.spunto.net, built with Boiler: the home (an edition of Spunto's brand kit), the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |
 
@@ -32,6 +33,7 @@ npm run build       # the package, the example, the site
 npm test            # the package's tests
 npm run typecheck
 npm run e2e         # in Chromium: tests/e2e (npx playwright install chromium once)
+npm run bench       # the examples' sizes and timings (after the build)
 cd site && npx vite # the site in dev, on :5173
 ```
 

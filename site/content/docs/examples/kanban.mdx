@@ -1,0 +1,54 @@
+---
+title: Kanban
+description: A board whose every change is a server action — from forms that work without JavaScript, and from drag and drop when it is there.
+section: Examples
+order: 6
+---
+
+A board with three columns. Add a card, move it with its arrows or drag it to another column, delete it: each is a [server action](/docs/server-actions), after which the page is rendered again on the server. The board is shared by every visitor (and forgotten when the server restarts).
+
+<Example name="kanban" file="src/pages/BoardPage.tsx" />
+
+Things to try: drag a card; then turn JavaScript off and move it with its arrows — the same actions, as plain form posts.
+
+## Forms of bound actions
+
+The cards are server components. Their buttons are forms whose action is bound, on the server, to the card and the column it goes to:
+
+```tsx
+<form action={moveCard.bind(null, card.id, right)}>
+  <button aria-label={`Move “${card.title}” right`}>→</button>
+</form>
+```
+
+Without JavaScript the form posts the page, the action runs, the page comes back. With it, React calls the action and swaps the page that comes back in, without a reload. The bound arguments never show in the HTML as anything you could tamper with but the card's id.
+
+## Errors come back from the server
+
+The add form uses `useActionState`: the action validates the title with Zod and returns the error, which shows under the field — with or without JavaScript.
+
+```tsx
+export async function addCard(_prev: AddState, form: FormData): Promise<AddState> {
+  const parsed = NewCard.safeParse({ title: form.get('title'), status: form.get('status') })
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message, title: String(form.get('title') ?? '') }
+  await board.add(parsed.data)
+  return null
+}
+```
+
+## Server components inside client ones
+
+Drag and drop needs the browser: `<DropZone>` and `<Draggable>` are client components. What they wrap — the card's text, its forms — stays a server component, passed as `children`. A column calls the same `moveCard` action as the arrows:
+
+```tsx
+onDrop={(e) => {
+  const id = e.dataTransfer.getData('text/x-card')
+  if (id) startTransition(() => props.move(id, props.status))
+}}
+```
+
+The same board is a JSON API (`/api/cards`, documented at `/api/docs`): [actions for the pages, routes for the rest of the world](/docs/server-actions#actions-or-api), on the same functions.
+
+## The numbers
+
+<Bench name="kanban" />

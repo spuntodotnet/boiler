@@ -22,7 +22,8 @@ function docsSources(): Plugin {
     resolveId: (source) => (source === id ? `\0${id}` : undefined),
     load(resolved) {
       if (resolved !== `\0${id}`) return
-      const files = readdirSync(dir).filter((f) => f.endsWith('.mdx'))
+      // nested pages too: content/docs/examples/store.mdx is `examples/store`
+      const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.mdx'))
       for (const f of files) this.addWatchFile(new URL(f, dir).pathname)
       const map = Object.fromEntries(files.map((f) => [f.slice(0, -4), readFileSync(new URL(f, dir), 'utf8')]))
       return `export default ${JSON.stringify(map)}`

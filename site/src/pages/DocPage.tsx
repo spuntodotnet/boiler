@@ -3,10 +3,15 @@ import { CopyButton } from '../components/CopyButton'
 import { Search } from '../components/Search'
 import { type DocPage as Page, pages, sections } from '../docs'
 import { REPO_URL } from '../brand'
+import { Bench, BenchSummary, Example } from '../examples'
 
 // MDX elements, drawn on the server: code blocks get a copy button (the only
-// JavaScript of a docs page with the search), outside links a new tab.
+// JavaScript of a docs page with the search), outside links a new tab; the
+// examples' pages get their playground and their numbers.
 const components = {
+  Example,
+  Bench,
+  BenchSummary,
   pre: (props: ComponentProps<'pre'>) => (
     <div className="code">
       <pre {...props} />

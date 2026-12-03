@@ -1,0 +1,66 @@
+---
+title: Store
+description: A catalogue searched by its URL, product pages, a cart kept in a cookie, an order — everything works without JavaScript.
+section: Examples
+order: 4
+---
+
+**Comptoir** sells coffee and what to brew it with. The catalogue, the product pages, the cart and the order are server components; the one client component is the search box, which filters as you type.
+
+<Example name="store" />
+
+Things to try: search *kenya*, then press back; add something to the cart, then [turn JavaScript off](https://developer.chrome.com/docs/devtools/javascript/disable) and do it again — nothing changes but the search box, which asks for a click.
+
+## The state is the URL
+
+`/?q=kenya&category=coffee&sort=price-asc` is the catalogue's whole state: it can be shared, bookmarked and crawled, and a plain `GET` form drives it. The route validates it with the same Zod schema as the API:
+
+```tsx
+app.get('/', async (c) => {
+  // a GET form sends its empty fields too (`?q=&category=`): they mean "any"
+  const params = Object.fromEntries(Object.entries(c.req.query()).filter(([, v]) => v))
+  const parsed = CatalogQuery.safeParse(params)
+  const query = parsed.success ? parsed.data : CatalogQuery.parse({})
+  return c.render(<CatalogPage query={query} />, { title: 'Comptoir' })
+})
+```
+
+With JavaScript, the search box navigates on each keystroke with [`navigate(url, { replace: true })`](/docs/navigation#navigating-from-code) — a newer keystroke wins, the history doesn't fill up — and dims the list with `useNavigation()` while the next one comes.
+
+## A cart in a cookie, posted to Hono
+
+A [server action](/docs/server-actions) doesn't see the request, and the cart is a cookie: its forms post to plain Hono routes, which write the cookie and redirect (`303`), so a reload never posts twice.
+
+```tsx
+app.post(
+  '/cart/add',
+  route({ hidden: true, form: z.object({ id: z.string(), back }), responses: { 303: { description: 'Back to the form' } } }, async (c) => {
+    const { id, back } = c.req.valid('form')
+    const cart = readCart(c)
+    if (await catalog.get(id)) cart.set(id, (cart.get(id) ?? 0) + 1)
+    writeCart(c, cart)
+    return c.redirect(back, 303)
+  }),
+)
+```
+
+`route()` validates the form like any input, and `hidden: true` leaves it out of the OpenAPI document.
+
+## The request, in a server component
+
+The layout shows the cart's count on every page. It reads the cookie with Hono's own [context storage](https://hono.dev/docs/middleware/builtin/context-storage) — one middleware, and `getContext()` works in any server component the page renders:
+
+```tsx
+app.use(contextStorage()) // in app.tsx
+
+function CartLink() {
+  const n = count(readCart(getContext()))
+  return <a href="/cart">Cart <span className="badge">{n}</span></a>
+}
+```
+
+## The numbers
+
+<Bench name="store" />
+
+The product page has no client component: it sends no JavaScript of its own. The catalogue sends the search box, under a kilobyte gzipped.

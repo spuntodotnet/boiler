@@ -44,7 +44,7 @@ app.notFound((c) => c.render(<NotFound />, { title: 'Page not found', status: 40
 
 ## The layout
 
-The layout is the document around every page: `<html>`, `<head>`, styles, navigation. It receives the page as `children`, with its `title` and `description`. `Meta` writes the SEO tags.
+The layout is the document around every page: `<html>`, `<head>`, styles, navigation. It receives the page as `children`, with its `title` and `description`, and the request's Hono context as `c`: a cookie, a header or a variable set by a middleware (`c.get('user')`) can show on every page. `Meta` writes the SEO tags.
 
 ```tsx
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
@@ -59,7 +59,9 @@ function Layout(props: LayoutProps) {
         <Meta title={props.title} description={props.description} />
       </head>
       <body>
-        <nav><a href="/">Home</a></nav>
+        <nav>
+          <a href="/">Home</a> {props.c.get('user')?.name}
+        </nav>
         {props.children}
       </body>
     </html>
@@ -68,6 +70,8 @@ function Layout(props: LayoutProps) {
 
 const app = createApp({ layout: Layout })
 ```
+
+Type `c` with the app's `Env`, the one given to `createApp<Env>()`: `LayoutProps<Env>`. Components deeper in the page don't receive it: pass them what they need, as props.
 
 Without one, a minimal layout is used (`createApp({ lang: 'fr' })` sets its `lang`).
 

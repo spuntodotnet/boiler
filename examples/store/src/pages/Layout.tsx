@@ -1,6 +1,5 @@
 import '../styles.css' // CSS imported by a server component is injected by itself
 import { type LayoutProps, Meta } from '@spunto/boiler'
-import { getContext } from 'hono/context-storage'
 import { count, readCart } from '../cart'
 
 export function Layout(props: LayoutProps) {
@@ -14,7 +13,7 @@ export function Layout(props: LayoutProps) {
       <body>
         <header className="bar">
           <a href="/" className="brand">Comptoir</a>
-          <CartLink />
+          <CartLink n={count(readCart(props.c))} />
         </header>
         <main>{props.children}</main>
         <footer>
@@ -26,10 +25,9 @@ export function Layout(props: LayoutProps) {
   )
 }
 
-// A server component reading the request: Hono's `getContext()`, set by
-// `contextStorage()` in app.tsx.
-function CartLink() {
-  const n = count(readCart(getContext()))
+// The layout receives the request's Hono context (`props.c`): the cart's count
+// is read from its cookie, on every page.
+function CartLink({ n }: { n: number }) {
   return (
     <a href="/cart" className="cart-link">
       Cart <span className="badge">{n}</span>

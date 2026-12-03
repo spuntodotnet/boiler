@@ -1,6 +1,5 @@
 import { createApp } from '@spunto/boiler'
 import { route, z } from '@spunto/boiler/api'
-import { contextStorage } from 'hono/context-storage'
 import { api } from './api'
 import { cartLines, orders, readCart, writeCart } from './cart'
 import { CatalogQuery, catalog } from './catalog'
@@ -18,10 +17,6 @@ const app = createApp({ layout: Layout })
 
 app.get('/healthz', (c) => c.text('ok'))
 app.route('/api', api)
-
-// Hono's own context storage: a server component (the cart link of the
-// layout) can read the request with `getContext()`, like a handler.
-app.use(contextStorage())
 
 app.get('/', async (c) => {
   // a GET form sends its empty fields too (`?q=&category=`): they mean "any"

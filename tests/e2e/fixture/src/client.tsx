@@ -1,0 +1,31 @@
+'use client'
+
+import { navigate, useNavigation } from '@spunto/boiler/navigation'
+import { useState } from 'react'
+
+export function Indicator() {
+  const { pending, url } = useNavigation()
+  return (
+    <p id="indicator" data-pending={pending ? 'yes' : 'no'}>
+      {pending ? `going to ${new URL(url!).pathname}` : 'idle'}
+    </p>
+  )
+}
+
+/** Lives in the layout: keeps its state across navigations. */
+export function Counter() {
+  const [n, setN] = useState(0)
+  return (
+    <button id="counter" onClick={() => setN(n + 1)}>
+      {n}
+    </button>
+  )
+}
+
+export function GoButton(props: { href: string; replace?: boolean }) {
+  return (
+    <button id={`go-${props.href.replace(/\W/g, '')}`} onClick={() => navigate(props.href, { replace: props.replace })}>
+      go {props.href}
+    </button>
+  )
+}

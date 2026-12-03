@@ -1,0 +1,20 @@
+import { defineConfig } from '@playwright/test'
+
+// The builds of the fixture and of the example, served by `boiler start`
+// (`npm run build` first).
+const start = (dir: string, port: number) => ({
+  command: `node ${new URL('../../packages/boiler/dist/bin/boiler.js', import.meta.url).pathname} start`,
+  cwd: new URL(dir, import.meta.url).pathname,
+  env: { PORT: String(port) },
+  url: `http://127.0.0.1:${port}/healthz`,
+  reuseExistingServer: false,
+})
+
+export default defineConfig({
+  testDir: '.',
+  testMatch: '*.spec.ts',
+  fullyParallel: true,
+  retries: process.env.CI ? 1 : 0,
+  use: { browserName: 'chromium' },
+  webServer: [start('fixture/', 4310), start('../../examples/carnet/', 4311)],
+})

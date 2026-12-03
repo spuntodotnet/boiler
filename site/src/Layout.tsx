@@ -2,6 +2,7 @@ import './brand-fonts.css'
 import './styles.css'
 import { type LayoutProps, Meta } from '@spunto/boiler'
 import { Logo } from './components/Logo'
+import { Progress } from './components/Progress'
 import { NPM_URL, neutrals, paint, REPO_URL } from './brand'
 
 // The paint and the neutrals come from the brand kit, read on the server: the
@@ -35,6 +36,7 @@ export function Layout(props: LayoutProps) {
             <a href={REPO_URL}>GitHub</a>
             <a href={NPM_URL}>npm</a>
           </nav>
+          <Progress />
         </header>
         {props.children}
         <footer className="bottom">

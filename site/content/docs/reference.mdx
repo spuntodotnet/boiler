@@ -70,6 +70,18 @@ Zod 4, re-exported.
 | `app` | the module whose default export is the app, `src/app.tsx` |
 | `allowedHosts` | hosts the dev and preview servers accept besides localhost, `['.spunto.net']`; `true` for any |
 
+## `@spunto/boiler/navigation`
+
+For client components ([Navigation](/docs/navigation)).
+
+### `useNavigation()`
+
+`{ pending, url }`: whether a client-side navigation is under way, and where to. `{ pending: false, url: null }` on the server.
+
+### `navigate(href, options?)`
+
+Goes to `href` like a click on a link. `replace: true` replaces the current history entry. Another origin: a normal page load.
+
 ## `boiler start`
 
 Serves `dist/` (after `vite build`): the static files of `dist/client`, then the app. `PORT` (3000), `HOST` (0.0.0.0).
@@ -81,3 +93,5 @@ Serves `dist/` (after `vite build`): the static files of `dist/client`, then the
 | `?__rsc` | answer the page's RSC payload instead of HTML |
 | `x-rsc-action` | the id of a server action called from JS |
 | `?__nojs` | serve the page without its scripts (to try it without JS) |
+| `data-reload` | on a link: a full page load instead of a client-side navigation |
+| `data-navigating` | on `<html>`, set by Boiler while a navigation is under way |

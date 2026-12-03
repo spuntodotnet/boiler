@@ -21,6 +21,7 @@ export default app
 |---|---|
 | `packages/boiler` | the framework, published as `@spunto/boiler`: the Vite plugin (`vite.ts`), the runtime (`runtime/`: server entry, `c.render`, SSR, hydration and navigation), `createApp` (`index.tsx`), `route` / `openapi` / `docs` (`api.ts`), `boiler start` (`bin/`) |
 | `examples/carnet` | an example app: pages, streaming, a typed client, server actions, a 404 page |
+| `tests/e2e` | the browser tests (Playwright) and their fixture app |
 | `site` | https://boiler.spunto.net, built with Boiler: the home (an edition of Spunto's brand kit), the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |
 
 ## Develop
@@ -30,6 +31,7 @@ npm ci
 npm run build       # the package, the example, the site
 npm test            # the package's tests
 npm run typecheck
+npm run e2e         # in Chromium: tests/e2e (npx playwright install chromium once)
 cd site && npx vite # the site in dev, on :5173
 ```
 

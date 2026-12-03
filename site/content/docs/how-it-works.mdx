@@ -32,7 +32,7 @@ browser ──▶ boiler start ──▶ dist/client file?  ──yes──▶ t
 
 On the first visit the browser gets HTML, streamed as it renders (Suspense boundaries fill in later in the same response), plus the payload it needs to hydrate the client components — no second request.
 
-On navigation, the browser fetches the same URL with `?__rsc` and gets only the payload: React reconciles the new tree with the current one, so client components that stay in place keep their state.
+On navigation, the browser fetches the same URL with `?__rsc` and gets only the payload: React reconciles the new tree with the current one, so client components that stay in place keep their state. The details: [Navigation](/docs/navigation).
 
 ## Server actions
 
@@ -54,6 +54,7 @@ An action call — from JavaScript (`x-rsc-action` header) or a form posted with
 | `runtime/entry.rsc.tsx` | the server entry: actions, then your app |
 | `runtime/render.tsx` | `c.render`: the payload, then SSR |
 | `runtime/entry.ssr.tsx`, `entry.browser.tsx` | SSR and hydration, navigation, action calls (from plugin-rsc's starter) |
+| `navigation.ts`, `runtime/navigation-store.ts` | `useNavigation()`, `navigate()`, `data-navigating` |
 | `index.tsx` | `createApp`, `Meta`, the types |
 | `api.ts` | `route`, `openapi`, `docs` |
 | `bin/boiler.ts` | `boiler start` |

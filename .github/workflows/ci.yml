@@ -1,7 +1,8 @@
 name: CI
 
-# Every PR and every push to main: the package's tests and types, the example and the site built, and both served
-# by `boiler start` and answered over HTTP.
+# Every PR and every push to main: the package's tests and types, the example, the site and the e2e fixture built,
+# served by `boiler start`, answered over HTTP and driven in Chromium (tests/e2e: navigation, actions with and
+# without JavaScript, the typed client).
 
 on:
   push:
@@ -43,3 +44,13 @@ jobs:
           check localhost:3001/articles/hono-and-rsc 200
           check localhost:3001/api/articles 200
           curl -s localhost:3000/docs/api | grep -q '<title>API routes — Spunto Boiler</title>'
+      - name: Chromium
+        run: npx playwright install --with-deps chromium
+      - name: In the browser
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright
+          path: test-results
+          retention-days: 7

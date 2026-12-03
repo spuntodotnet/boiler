@@ -39,6 +39,18 @@ code, pre, kbd { font-family: var(--mono); }
   color: #fff;
   border-bottom: 1px solid color-mix(in oklab, var(--signal) 18%, transparent);
 }
+.progress {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0;
+  background: var(--signal);
+  opacity: 0;
+  transition: width 0.2s ease, opacity 0.3s ease 0.1s;
+}
+/* creeps toward the end while pending (never reaches it), fills and fades when the page arrives */
+.progress[data-active] { width: 85%; opacity: 1; transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 0s; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; }
 .brand em { font-style: normal; color: var(--signal); }
 .top nav { display: flex; gap: clamp(12px, 3vw, 28px); font-size: 0.94rem; }

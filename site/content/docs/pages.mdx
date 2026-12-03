@@ -73,7 +73,7 @@ Without one, a minimal layout is used (`createApp({ lang: 'fr' })` sets its `lan
 
 ## Navigation
 
-Links are plain `<a href>`. Once the page is hydrated, Boiler intercepts same-origin links: a click fetches the next page's RSC payload (`?__rsc`) and React swaps the tree in place — client components keep their state where the tree hasn't changed, and the browser's history works. Without JavaScript, links are just links.
+Links are plain `<a href>`. Once hydrated, a click on a same-origin link fetches the next page's RSC payload and swaps it in, keeping client state where the tree stays the same; without JavaScript, links are links. The details, `useNavigation()` and `navigate()`: [Navigation](/docs/navigation).
 
 ## CSS and assets
 

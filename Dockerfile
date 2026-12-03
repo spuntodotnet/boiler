@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 COPY packages/boiler/package.json packages/boiler/
 COPY examples/carnet/package.json examples/carnet/
 COPY site/package.json site/
+COPY tests/e2e/fixture/package.json tests/e2e/fixture/
 RUN npm ci --no-audit --no-fund
 COPY packages/boiler packages/boiler
 COPY site site

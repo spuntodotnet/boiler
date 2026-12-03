@@ -14,6 +14,9 @@ export async function renderHTML(
     formState?: ReactFormState
     nonce?: string
     debugNojs?: boolean
+    // Boiler: the client's going away stops the render, quietly
+    signal?: AbortSignal
+    onError?: (error: unknown) => void
   },
 ): Promise<{ stream: ReadableStream<Uint8Array>; status?: number }> {
   // duplicate one RSC stream into two.
@@ -41,6 +44,8 @@ export async function renderHTML(
         : bootstrapScriptContent,
       nonce: options?.nonce,
       formState: options?.formState,
+      signal: options?.signal,
+      onError: options?.onError,
     })
   } catch (e) {
     // fallback to render an empty shell and run pure CSR on browser,

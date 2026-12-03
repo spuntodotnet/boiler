@@ -13,7 +13,7 @@ import { asGet, isFormAction, parseRenderRequest } from './request.js'
 
 async function fetch(request: Request, env?: unknown, executionCtx?: unknown): Promise<Response> {
   const { isRsc, actionId, request: req, url } = parseRenderRequest(request)
-  const context: RenderContext = { isRsc, nojs: url.searchParams.has('__nojs') }
+  const context: RenderContext = { isRsc, nojs: url.searchParams.has('__nojs'), signal: request.signal }
   let target = req
 
   if (actionId) {

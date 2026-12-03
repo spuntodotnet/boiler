@@ -175,3 +175,18 @@ code, pre, kbd { font-family: var(--mono); }
   .contents.narrow { display: block; }
   .top nav a[href^='https://www.npmjs'] { display: none; }
 }
+
+/* --- examples ------------------------------------------------------------ */
+
+.example { margin: 24px 0; }
+.example-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.prose .button { display: inline-block; padding: 8px 16px; border-radius: var(--radius); background: var(--field); color: #fff; text-decoration: none; font-weight: 500; }
+.prose .button:hover { background: color-mix(in oklab, var(--field) 85%, var(--signal)); }
+.playground { margin-top: 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+.playground summary { cursor: pointer; padding: 10px 14px; font-weight: 500; }
+.playground iframe { display: block; width: 100%; height: 640px; border: 0; border-top: 1px solid var(--line); }
+.prose .bench { display: table; }
+.prose .bench .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prose .bench small { color: var(--muted); }
+.prose .bench code { font-size: 0.8em; }
+.bench-note { font-size: 0.85rem; color: var(--muted); }

@@ -2,11 +2,12 @@
 // and their source text for the search and llms.txt.
 import type { ComponentType } from 'react'
 import sources from 'virtual:docs-sources'
+import { examplesMarkdown } from './examples'
 
 type Frontmatter = { title: string; description: string; section: string; order: number }
 type MdxModule = { default: ComponentType<{ components?: Record<string, unknown> }>; frontmatter: Frontmatter }
 
-const modules = import.meta.glob<MdxModule>('../content/docs/*.mdx', { eager: true })
+const modules = import.meta.glob<MdxModule>('../content/docs/**/*.mdx', { eager: true })
 
 export type DocPage = Frontmatter & {
   slug: string
@@ -18,13 +19,13 @@ export type DocPage = Frontmatter & {
 
 export const pages: DocPage[] = Object.entries(modules)
   .map(([path, mod]) => {
-    const slug = path.slice(path.lastIndexOf('/') + 1, -'.mdx'.length)
+    const slug = path.slice(path.indexOf('/docs/') + '/docs/'.length, -'.mdx'.length)
     return {
       ...mod.frontmatter,
       slug,
       href: slug === 'index' ? '/docs' : `/docs/${slug}`,
       Content: mod.default,
-      text: sources[slug]!.replace(/^---\n[\s\S]*?\n---\n/, '').trim(),
+      text: examplesMarkdown(sources[slug]!.replace(/^---\n[\s\S]*?\n---\n/, '').trim()),
     }
   })
   .sort((a, b) => a.order - b.order)

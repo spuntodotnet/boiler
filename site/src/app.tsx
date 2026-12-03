@@ -20,7 +20,7 @@ app.route('/api', api)
 app.get('/', (c) => c.render(<HomePage />, { title: 'Spunto Boiler — React Server Components on Hono and Vite', description: promise }))
 
 app.get('/docs', (c) => renderDoc(c, 'index'))
-app.get('/docs/:slug', (c) => renderDoc(c, c.req.param('slug')))
+app.get('/docs/:slug{.+}', (c) => renderDoc(c, c.req.param('slug')))
 function renderDoc(c: Context, slug: string) {
   const page = pageBySlug.get(slug)
   if (!page) return c.notFound()

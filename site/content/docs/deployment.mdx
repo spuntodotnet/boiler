@@ -21,6 +21,19 @@ npm start       # boiler start
 
 It stops cleanly on `SIGTERM`. Add a health route for your orchestrator: `app.get('/healthz', (c) => c.text('ok'))`.
 
+## Stack traces
+
+A production error names **your file and line**, as in dev:
+
+```
+Error: boom: a real rendering error
+    at Boom (/app/src/app.tsx:54:9)
+```
+
+`vite build` writes source maps for the server builds (`dist/rsc`, `dist/ssr`) and `boiler start` has Node apply them (`process.setSourceMapsEnabled`). That holds for an error in a server component, in a route handler, and in a client component rendered on the server. Each error is logged **once**, where it happened: when server-side rendering meets again an error of a server component (rebuilt from the RSC stream, its message hidden in production), it isn't logged a second time. No measurable cost on throughput (measured on a page and its RSC payload); the maps stay on the server: `dist/client` has none. To turn them off: `boiler({ serverSourcemaps: false })`.
+
+Keep `dist/rsc/*.map` and `dist/ssr/*.map` in your image (copying `dist` does). Running the build with plain `node` rather than `boiler start`? Add `--enable-source-maps`.
+
 ## Docker
 
 ```dockerfile

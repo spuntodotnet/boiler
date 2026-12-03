@@ -21,6 +21,9 @@ if (command !== 'start') {
 // time: without this it would take the development one, whose RSC payload the
 // browser's production React refuses to read.
 process.env.NODE_ENV ??= 'production'
+// Stack traces through the build's source maps (`serverSourcemaps`): your
+// files and lines, not the bundle's.
+process.setSourceMapsEnabled(true)
 
 const dist = path.resolve('dist')
 const { default: server } = await import(pathToFileURL(path.join(dist, 'rsc/index.js')).href)

@@ -55,4 +55,4 @@ In the example app the first byte of such a page arrives in about 15 ms, the sta
 
 ## Errors
 
-An error thrown while rendering a page answers `500`; on navigation it reaches the browser's error boundary, which offers a reset. Handle the expected cases (not found, forbidden) in the route, before rendering: `c.notFound()`, `c.redirect()`, a page with `status`.
+An error thrown while rendering a page answers `500` and is logged on the server with its source file and line — in production too ([stack traces](/docs/deployment#stack-traces)); on navigation it reaches the browser's error boundary, which offers a reset. The browser never sees a server error's message in production. Handle the expected cases (not found, forbidden) in the route, before rendering: `c.notFound()`, `c.redirect()`, a page with `status`.

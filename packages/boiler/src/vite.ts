@@ -11,6 +11,12 @@ export type BoilerOptions = {
   app?: string
   /** hosts the dev and preview servers accept besides localhost */
   allowedHosts?: string[] | true
+  /**
+   * Source maps for the server builds (`dist/rsc`, `dist/ssr`), which
+   * `boiler start` applies: a production stack trace names your file and line,
+   * not the bundle's. On by default; they never reach the browser.
+   */
+  serverSourcemaps?: boolean
 }
 
 const APP_ID = 'virtual:spunto-boiler/app'
@@ -34,11 +40,12 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
         // The framework is source code to Vite: neither pre-bundled, nor left
         // as an external dependency of the server build.
         const resolve = { noExternal: ['@spunto/boiler'] }
+        const build = { sourcemap: options.serverSourcemaps ?? true }
         return {
           server: { allowedHosts },
           preview: { allowedHosts },
           optimizeDeps: { exclude: ['@spunto/boiler'] },
-          environments: { rsc: { resolve }, ssr: { resolve } },
+          environments: { rsc: { resolve, build }, ssr: { resolve, build } },
         }
       },
       configResolved(config) {

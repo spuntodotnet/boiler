@@ -9,6 +9,8 @@ export type RenderContext = {
   returnValue?: { ok: boolean; data: unknown }
   temporaryReferences?: unknown
   status?: number
+  /** aborted when the client goes away: the render stops */
+  signal?: AbortSignal
 }
 
 export const renderContext = new AsyncLocalStorage<RenderContext>()

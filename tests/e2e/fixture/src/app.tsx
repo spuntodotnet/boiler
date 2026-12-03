@@ -50,4 +50,9 @@ app.get('/long', (c) =>
 )
 app.get('/data.json', (c) => c.json({ ok: true }))
 
+async function Boom(): Promise<never> {
+  throw new Error('boom: a real rendering error')
+}
+app.get('/boom', (c) => c.render(<Boom />, { title: 'Boom' }))
+
 export default app

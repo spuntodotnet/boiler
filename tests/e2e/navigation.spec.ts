@@ -73,3 +73,8 @@ test('data-reload opts out of client-side navigation', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Page B')
   await expect(page.locator('#counter')).toHaveText('0')
 })
+
+test('a rendering error answers 500', async ({ page }) => {
+  const response = await page.goto(`${base}/boom`)
+  expect(response!.status()).toBe(500)
+})

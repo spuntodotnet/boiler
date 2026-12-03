@@ -21,6 +21,8 @@ A link that only changes the `#hash` of the current page isn't a navigation: the
 
 Click B, then C before B has answered: B's request is aborted, and only C reaches the screen — whatever order the answers come in. If B was already rendering (its payload handed to React, a slow part still streaming), React drops it for C by itself.
 
+On the server, a request whose client went away — an aborted navigation, a closed tab, a visitor who leaves before a streamed section arrives — stops its render, without an error in the logs. A real rendering error is still logged, and answers `500`.
+
 ## Showing that a page is on its way
 
 `useNavigation()` from `@spunto/boiler/navigation`, in a client component:

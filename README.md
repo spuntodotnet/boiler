@@ -7,6 +7,10 @@ interactive.
 
 **Docs and home: https://boiler.spunto.net** · npm: [`@spunto/boiler`](https://www.npmjs.com/package/@spunto/boiler) · MIT
 
+```sh
+npm create @spunto/boiler@latest my-app
+```
+
 ```tsx
 import { createApp } from '@spunto/boiler'
 
@@ -20,6 +24,7 @@ export default app
 | | |
 |---|---|
 | `packages/boiler` | the framework, published as `@spunto/boiler`: the Vite plugin (`vite.ts`), the runtime (`runtime/`: server entry, `c.render`, SSR, hydration and navigation), `createApp` (`index.tsx`), `route` / `openapi` / `docs` (`api.ts`), `boiler start` (`bin/`) |
+| `packages/create-boiler` | `npm create @spunto/boiler`, published as `@spunto/create-boiler`: the CLI (`src/`) and the app it copies (`template/`, a workspace built and typechecked with the others) |
 | `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog) |
 | `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
 | `tests/e2e` | the browser tests (Playwright) and their fixture app |
@@ -42,5 +47,6 @@ runtime's SSR and browser entries start from its starter example.
 
 ## Release
 
-A tag `v<version>` (the version of `packages/boiler/package.json`) publishes `@spunto/boiler` to npm
+A tag `v<version>` (the version of `packages/boiler/package.json` and of `packages/create-boiler/package.json`,
+kept equal) publishes `@spunto/boiler` and `@spunto/create-boiler` to npm
 (`.github/workflows/release.yml`, npm trusted publishing).

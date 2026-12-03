@@ -4,6 +4,12 @@
 document, server actions, and no JavaScript for what isn't interactive.
 
 ```sh
+npm create @spunto/boiler@latest my-app
+```
+
+Or in an existing project:
+
+```sh
 npm i @spunto/boiler hono zod react react-dom
 npm i -D vite
 ```

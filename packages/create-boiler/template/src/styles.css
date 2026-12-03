@@ -1,0 +1,5 @@
+:root { font-family: system-ui, sans-serif; color: #1c1c1e; background: #f6f5f2; line-height: 1.5; }
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 48px 20px; }
+a { color: #6b4eff; }
+button { font: inherit; padding: 6px 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }

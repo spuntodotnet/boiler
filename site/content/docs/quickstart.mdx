@@ -1,13 +1,28 @@
 ---
 title: Quickstart
-description: A Boiler app from an empty folder, in five files.
+description: A Boiler app in one command, or from an empty folder in five files.
 section: Getting started
 order: 2
 ---
 
-## Install
+## One command
 
 Node 22 or later.
+
+```sh
+npm create @spunto/boiler@latest my-app
+cd my-app
+npm run dev
+```
+
+It creates `my-app` with the files below, plus a layout, a 404 page, `/healthz` and a `Dockerfile`; installs the
+dependencies (with pnpm, yarn or bun when `pnpm create @spunto/boiler` and the like ran it); and runs `git init`
+unless the folder is already in a Git repository. `--no-install` and `--no-git` skip those two steps (with npm, after
+`--`: `npm create @spunto/boiler@latest my-app -- --no-install`).
+
+## By hand
+
+The same app, file by file: what the command writes, and why.
 
 ```sh
 mkdir my-app && cd my-app

@@ -1,7 +1,8 @@
 name: Release
 
-# A tag v<version> (the version of packages/boiler/package.json): @spunto/boiler published to npm, with provenance,
-# and a GitHub release with the tarball.
+# A tag v<version> (the version of packages/boiler/package.json, and of packages/create-boiler/package.json: an app
+# created by one create-boiler depends on the @spunto/boiler of its version): both published to npm, with
+# provenance, and a GitHub release with the tarballs.
 #
 # Two jobs: `build` runs the dependencies' code (npm ci, the tests) with a read-only token and nothing else;
 # `publish` only gets the tarball, and alone holds contents: write and the OIDC token (npm trusted publishing: no
@@ -17,20 +18,22 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - name: The tag is the package's version
-        run: test "v$(node -p 'require("./packages/boiler/package.json").version')" = "$GITHUB_REF_NAME"
+      - name: The tag is the packages' version
+        run: |
+          test "v$(node -p 'require("./packages/boiler/package.json").version')" = "$GITHUB_REF_NAME"
+          test "v$(node -p 'require("./packages/create-boiler/package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci --no-audit --no-fund && npm run build && npm test && npm run typecheck
       - name: Tarball
         run: |
-          npm pack -w @spunto/boiler
-          sha256sum spunto-boiler-*.tgz > SHA256SUMS
+          npm pack -w @spunto/boiler -w @spunto/create-boiler
+          sha256sum spunto-*.tgz > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: release
           if-no-files-found: error
           retention-days: 1
           path: |
-            spunto-boiler-*.tgz
+            spunto-*.tgz
             SHA256SUMS
   publish:
     needs: build
@@ -44,6 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes spunto-boiler-*.tgz SHA256SUMS
-      # Trusted publisher on npmjs.com: spuntodotnet/boiler, release.yml
+        run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes spunto-*.tgz SHA256SUMS
+      # Trusted publisher on npmjs.com, for each package: spuntodotnet/boiler, release.yml
       - run: npm publish ./spunto-boiler-*.tgz --access public --provenance --ignore-scripts
+      - run: npm publish ./spunto-create-boiler-*.tgz --access public --provenance --ignore-scripts

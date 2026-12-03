@@ -5,6 +5,8 @@ FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/boiler/package.json packages/boiler/
+COPY packages/create-boiler/package.json packages/create-boiler/
+COPY packages/create-boiler/template/package.json packages/create-boiler/template/
 COPY examples/carnet/package.json examples/carnet/
 COPY site/package.json site/
 COPY tests/e2e/fixture/package.json tests/e2e/fixture/

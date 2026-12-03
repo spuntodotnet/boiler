@@ -1,7 +1,8 @@
 # Spunto Boiler
 
 A Hono app whose pages are React Server Components, built by Vite: the framework `@spunto/boiler`
-(`packages/boiler`), an example app (`examples/carnet`) and its site, https://boiler.spunto.net (`site/`, built
+(`packages/boiler`), `npm create @spunto/boiler` (`packages/create-boiler`: its `template/` is the app a stranger
+starts from, built and typechecked as a workspace, created from the packed packages by `test/scaffold.sh` in CI), an example app (`examples/carnet`) and its site, https://boiler.spunto.net (`site/`, built
 with Boiler itself). README.md says what is where. Public repository, MIT: write as for strangers.
 
 ## Rules
@@ -26,9 +27,10 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
 ## Working on it
 
 ```sh
-npm ci && npm run build     # the package (tsc), the example, the site
-npm test                    # the package's tests (vitest): validation, OpenAPI
-npm run typecheck           # the package, its type tests, the example, the site, the e2e fixture
+npm ci && npm run build     # the packages (tsc), the template, the example, the site
+npm test                    # the packages' tests (vitest): validation, OpenAPI, the template's copy
+npm run typecheck           # the packages, the type tests, the template, the example, the site, the e2e fixture
+bash packages/create-boiler/test/scaffold.sh   # after the build: a new app from the packed packages, served
 npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example
 npm run test:traces         # a production server's stack traces name the source line, each error logged once
 ```
@@ -56,8 +58,8 @@ A second instance: another port (`PORT=3100 npx boiler start` in a built app, `n
 
 ## Release and deploy
 
-- **npm**: a tag `v<version>` (= `packages/boiler/package.json`) → `.github/workflows/release.yml`: tests, then
-  `@spunto/boiler` published with provenance (npm trusted publishing, no token) and a GitHub release.
+- **npm**: a tag `v<version>` (= `packages/boiler/package.json` = `packages/create-boiler/package.json`: bump both)
+  → `.github/workflows/release.yml`: tests, then `@spunto/boiler` and `@spunto/create-boiler` published with provenance (npm trusted publishing, no token) and a GitHub release.
 - **The site**: every push to `main` touching it → `.github/workflows/site.yml` pushes
   `europe-west1-docker.pkg.dev/mythic-emissary-382620/boiler/app:latest`; Spunto Cloud (org Hammerbot, project
   « Spunto Boiler », service `site`, port 8080, `/healthz`) is switched to it by the org's deployer within ~2 min

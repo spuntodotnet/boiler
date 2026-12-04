@@ -1,12 +1,11 @@
 'use client'
 
-import { ProductHome } from '@spunto/brand-kit/home'
+import { HomeEditionView } from '@spunto/brand-kit/home'
+import { HOME } from '../home'
 
-// The home page is an edition of Spunto's brand kit (`@spunto/brand-kit`, its
-// `boiler` product): its words, figures and links are decided there, in
-// coderhammer/spunto (packages/brand-kit/src/home/editions/boiler.json).
-// Changing this page is a new edition and a new version of the kit, then its
-// bump here. It draws 3D scenes and reacts to the viewport: a client component.
+// The home page: our edition (../home.ts), drawn by the brand kit's sections. Its words, figures and links
+// change in home.ts, here. The site is in English and its links stay on it (`href` left as is). It draws 3D
+// scenes and reacts to the viewport: a client component.
 export function Home() {
-  return <ProductHome product="boiler" locale="en" />
+  return <HomeEditionView edition={HOME} locale="en" />
 }

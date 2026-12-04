@@ -6,7 +6,7 @@ import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { readdirSync, readFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, runnerImport, type Plugin } from 'vite'
 
 // The brand kit and the design system ship TypeScript source: the server
 // builds compile them instead of leaving them to Node.
@@ -31,6 +31,30 @@ function docsSources(): Plugin {
   }
 }
 
+// The home (src/home.ts) passed to the kit's check (`checkEdition`: both languages, every figure sourced, real
+// modules): an error stops the build (CI's too), the dev server shows it as a warning.
+function homeCheck(): Plugin {
+  let checked = false
+  return {
+    name: 'home-check',
+    async buildStart() {
+      // the build runs this hook once per environment: check once
+      if (checked) return
+      checked = true
+      const { module } = await runnerImport<typeof import('./scripts/check-home')>('./scripts/check-home.ts', {
+        root: import.meta.dirname,
+        configFile: false,
+        ssr: { noExternal: sources },
+      })
+      for (const i of module.issues) {
+        const message = `src/home.ts${i.section ? ` (section ${i.section})` : ''}: ${i.message}`
+        if (i.level === 'error' && this.meta.watchMode === false) this.error(message)
+        else this.warn(message)
+      }
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     {
@@ -42,6 +66,7 @@ export default defineConfig({
       }),
     },
     docsSources(),
+    homeCheck(),
     boiler(),
   ],
   ssr: { noExternal: sources },

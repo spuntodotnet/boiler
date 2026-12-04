@@ -28,7 +28,7 @@ export default app
 | `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog) |
 | `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
 | `tests/e2e` | the browser tests (Playwright) and their fixture app |
-| `site` | https://boiler.spunto.net, built with Boiler: the home (an edition of Spunto's brand kit), the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |
+| `site` | https://boiler.spunto.net, built with Boiler: the home (`site/src/home.ts`: its sections, words and sourced figures, drawn by the sections of Spunto's brand kit and checked by its `checkEdition` at build time), the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |
 
 ## Develop
 

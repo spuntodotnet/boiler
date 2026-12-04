@@ -20,8 +20,10 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   (`packages/boiler/test`, `npm run typecheck`): a change that makes them `any` is a regression even if it compiles.
 - **The docs are part of the change.** A behaviour that changes or appears updates `site/content/docs/*.mdx`
   (and `reference.mdx` for an export); `llms.txt` and the search read them.
-- **The home page is the brand kit's** (`@spunto/brand-kit`, product `boiler`, in coderhammer/spunto
-  `packages/brand-kit`): its words and figures change there, as a new edition, then a version bump here.
+- **The home page changes here**, in `site/src/home.ts`: its sections, words (English and French) and figures, each
+  written out with its source. The brand kit (`@spunto/brand-kit`) only provides the sections and how they are drawn
+  (`HomeEditionView`), the 3D and the paint; the site's build passes the home to its `checkEdition`, and an error
+  fails it. The kit's editions (coderhammer/spunto) are only examples.
 - Comments say why, in English, in the voice of the existing code.
 
 ## Working on it

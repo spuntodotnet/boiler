@@ -10,7 +10,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { SearchPage } from './pages/SearchPage'
 import { api } from './server/api'
 
-// boiler.spunto.net: the home (the brand kit's edition), the docs (MDX), this
+// boiler.spunto.net: the home (home.ts, drawn by the brand kit), the docs (MDX), this
 // site's own API, and what crawlers and LLMs read.
 const app = createApp({ layout: Layout })
 

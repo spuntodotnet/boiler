@@ -66,6 +66,45 @@ navigate('/search?q=boiler', { replace: true }) // replaces the history entry
 
 `navigate(href)` goes like a click on a link (another origin: a normal page load). `history.pushState` and `replaceState` from any code — a router library, your own — navigate the same way.
 
+## The address, in a client component
+
+`useLocation()` gives `{ pathname, search, hash }`, `useSearchParams()` the query parsed: they follow every
+navigation, back and forward. While the server renders the page, they say the request's address — the HTML and the
+first render in the browser agree.
+
+```tsx
+'use client'
+
+import { useSearchParams } from '@spunto/boiler/navigation'
+
+export function Filters() {
+  const params = useSearchParams()
+  return <p>Sorted by {params.get('sort') ?? 'date'}</p>
+}
+```
+
+## Changing the address only
+
+Some of what an address says is the browser's alone: an open panel, a selected row, the tab of a component that has
+all it needs. Asking the server for the page again would bring nothing new. `navigate(href, { shallow: true })` changes
+the address and stops there — no request, the scroll stays, client components that read `useLocation()` or
+`useSearchParams()` render again:
+
+```tsx
+'use client'
+
+import { navigate, useSearchParams } from '@spunto/boiler/navigation'
+
+export function TraceRow({ id }: { id: string }) {
+  const open = useSearchParams().get('trace') === id
+  return <tr onClick={() => navigate(`?trace=${id}`, { shallow: true })} data-open={open || undefined}>…</tr>
+}
+```
+
+Back and forward between such entries fetch nothing either; back to one after another page fetches its page, as for
+any entry. A reload, a shared link, or a plain link to that address render it on the server like any other: the
+server sees the parameter, and may ignore it.
+
 ## Reading the page again
 
 `refresh()` renders the current page again on the server and reconciles it, like a navigation that stays in place:

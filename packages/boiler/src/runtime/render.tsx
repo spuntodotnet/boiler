@@ -52,6 +52,7 @@ export async function renderPage(root: ReactNode, status?: number): Promise<Resp
     debugNojs: context.nojs,
     signal: context.signal,
     onError: onSsrError,
+    url: context.url,
   })
   return new Response(html.stream, {
     status: html.status ?? status,

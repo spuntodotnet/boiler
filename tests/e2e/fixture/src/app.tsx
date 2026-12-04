@@ -7,7 +7,7 @@ import { Suspense } from 'react'
 import { getCookie } from 'hono/cookie'
 import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
-import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, RefreshButton } from './client'
+import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, Panel, RefreshButton } from './client'
 import { Heavy } from './heavy'
 
 function Layout(props: LayoutProps) {
@@ -105,6 +105,20 @@ app.get('/long', (c) =>
   ),
 )
 app.get('/data.json', (c) => c.json({ ok: true }))
+// A page and a panel that only the browser reads (`?panel=`); `?tab=` is the server's. Counts its renders.
+let panelRenders = 0
+app.get('/panel', (c) =>
+  c.render(
+    <>
+      <h1>Page Panel</h1>
+      <p id="panel-renders">{++panelRenders}</p>
+      <p id="tab">tab {c.req.query('tab') ?? '1'}</p>
+      <a href="/panel?tab=2">Tab 2</a>
+      <Panel />
+    </>,
+    { title: 'Panel' },
+  ),
+)
 // Another server's page (`boiler({ reload: ['/elsewhere'] })` in vite.config.ts).
 app.get('/elsewhere/*', (c) => c.html('<!doctype html><h1>Elsewhere</h1>'))
 

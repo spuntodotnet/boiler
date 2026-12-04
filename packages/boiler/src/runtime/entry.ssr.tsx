@@ -7,6 +7,7 @@ import type { ReactFormState } from 'react-dom/client'
 import { renderToReadableStream } from 'react-dom/server.edge'
 import { injectRSCPayload } from 'rsc-html-stream/server'
 import type { RscPayload } from './render.js'
+import { ServerLocation } from './navigation-store.js'
 
 export async function renderHTML(
   rscStream: ReadableStream<Uint8Array>,
@@ -17,6 +18,8 @@ export async function renderHTML(
     // Boiler: the client's going away stops the render, quietly
     signal?: AbortSignal
     onError?: (error: unknown) => void
+    // Boiler: the page's address, for useLocation() in client components
+    url?: string
   },
 ): Promise<{ stream: ReadableStream<Uint8Array>; status?: number }> {
   // duplicate one RSC stream into two.
@@ -38,7 +41,11 @@ export async function renderHTML(
   let htmlStream: ReadableStream<Uint8Array>
   let status: number | undefined
   try {
-    htmlStream = await renderToReadableStream(<SsrRoot />, {
+    htmlStream = await renderToReadableStream(
+      <ServerLocation.Provider value={options.url ?? '/'}>
+        <SsrRoot />
+      </ServerLocation.Provider>,
+      {
       bootstrapScriptContent: options?.debugNojs
         ? undefined
         : bootstrapScriptContent,
@@ -46,7 +53,8 @@ export async function renderHTML(
       formState: options?.formState,
       signal: options?.signal,
       onError: options?.onError,
-    })
+      },
+    )
   } catch (e) {
     // fallback to render an empty shell and run pure CSR on browser,
     // which can replay server component error and trigger error boundary.

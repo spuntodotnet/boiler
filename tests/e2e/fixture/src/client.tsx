@@ -1,6 +1,6 @@
 'use client'
 
-import { navigate, refresh, useHydrated, useNavigation } from '@spunto/boiler/navigation'
+import { navigate, refresh, useHydrated, useLocation, useNavigation, useSearchParams } from '@spunto/boiler/navigation'
 import { useState } from 'react'
 
 export function Indicator() {
@@ -53,5 +53,20 @@ export function HydratedButton() {
     <button id="hydrated" disabled={!hydrated} onClick={() => setClicked(true)}>
       {clicked ? 'clicked' : hydrated ? 'ready' : 'loading'}
     </button>
+  )
+}
+
+/** A panel whose state is in the address, read only here: opened and closed without fetching the page again. */
+export function Panel() {
+  const params = useSearchParams()
+  const { pathname } = useLocation()
+  const open = params.get('panel')
+  return (
+    <div>
+      <p id="panel">{open ? `panel ${open}` : 'no panel'}</p>
+      <p id="where">{pathname}</p>
+      <button id="open" onClick={() => navigate(`?${new URLSearchParams({ ...Object.fromEntries(params), panel: 'open' })}`, { shallow: true })}>Open</button>
+      <button id="close" onClick={() => history.back()}>Close</button>
+    </div>
   )
 }

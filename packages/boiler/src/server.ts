@@ -30,7 +30,15 @@ export async function loadBuild(options: BuildOptions = {}): Promise<Build> {
 
   const dist = path.resolve(options.dist ?? 'dist')
   const { default: server } = await import(pathToFileURL(path.join(dist, 'rsc/index.js')).href)
-  const statics = serveStatic({ root: path.relative(process.cwd(), path.join(dist, 'client')) })
+  // Fingerprinted files (the build's `assetsDir`) never change under their name: kept a year. The others (`public/`)
+  // are revalidated. A build from before 0.6 doesn't say where they are: no long cache.
+  const assets: string | undefined = server.assets
+  const statics = serveStatic({
+    root: path.relative(process.cwd(), path.join(dist, 'client')),
+    onFound: (_file, c) => {
+      if (assets && c.req.path.startsWith(assets)) c.header('cache-control', 'public, max-age=31536000, immutable')
+    },
+  })
 
   const app = new Hono()
   app.on(['GET', 'HEAD'], '*', statics)

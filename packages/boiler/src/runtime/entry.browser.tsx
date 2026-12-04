@@ -10,7 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
-import { locationChanged, navigationEnded, navigationStarted, pageOf, reloads, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
+import { locationChanged, navigationEnded, navigationStarted, pageOf, reloads, ServerLocation, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
 import { navigate } from '../navigation.js'
 
@@ -125,12 +125,16 @@ async function main() {
     return data
   })
 
-  // hydration
+  // hydration. `useLocation()` hydrates with its server snapshot, read here in
+  // the browser too: the address the HTML was rendered for (without the #hash,
+  // which the server never saw), not the context's default.
   const browserRoot = (
     <React.StrictMode>
-      <GlobalErrorBoundary>
-        <BrowserRoot />
-      </GlobalErrorBoundary>
+      <ServerLocation.Provider value={window.location.pathname + window.location.search}>
+        <GlobalErrorBoundary>
+          <BrowserRoot />
+        </GlobalErrorBoundary>
+      </ServerLocation.Provider>
     </React.StrictMode>
   )
   if ('__NO_HYDRATE' in globalThis) {

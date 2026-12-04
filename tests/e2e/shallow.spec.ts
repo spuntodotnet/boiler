@@ -27,6 +27,8 @@ test('a shallow navigation changes the address, not the page: no request, back a
 test('the server renders a shallow address like any other: a reload hydrates without a mismatch', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  // a hydration mismatch is a recoverable error: React reports it as an uncaught error, not with console.error
+  page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${base}/panel?panel=open`)
   await expect(page.locator('#panel')).toHaveText('panel open')
   await expect(page.locator('#where')).toHaveText('/panel')

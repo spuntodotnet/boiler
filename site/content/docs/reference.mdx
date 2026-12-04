@@ -32,7 +32,7 @@ Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
 
 ### `redirect(location)`
 
-In a server action: sends the browser to `location` once the action is done — a client-side navigation when called from JavaScript, a `303 See Other` for a form posted without it ([Server actions](/docs/server-actions#going-somewhere-else)). Throws; outside an action, an error.
+In a server action: sends the browser to `location` once the action is done — a client-side navigation when called from JavaScript (the call resolves to `undefined`), a `303 See Other` for a form posted without it ([Server actions](/docs/server-actions#going-somewhere-else)). Throws; outside an action, an error.
 
 ### `Meta`
 

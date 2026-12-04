@@ -103,6 +103,29 @@ tree stays — and the action's page isn't rendered again. A form posted without
 then get, so a reload doesn't post twice. `redirect()` throws: the code after it doesn't run. Cookies the action set
 go with the redirect too.
 
+Called from code, the call **resolves to `undefined`** once the navigation has started: `redirect()` never returns, so
+there is no value to send back — whatever the action's type says. An action that returns a result *or* redirects
+(a refusal as a value, a redirect on success) is typed `Promise<Result>` but hands its caller `undefined` when it
+redirects; type it so, and test the refusal rather than the success:
+
+```ts
+'use server'
+
+export async function create(name: string): Promise<{ ok: false; error: string } | undefined> {
+  const user = getContext<AppEnv>().var.user!
+  if (!name.trim()) return { ok: false, error: 'A name, please' }
+  const p = await projects.create(user.id, name)
+  redirect(`/projects/${p.id}`)
+}
+```
+
+```tsx
+'use client'
+
+const r = await create(name)
+if (r?.ok === false) toast.error(r.error) // otherwise the browser is on its way to the new project
+```
+
 ## From another site
 
 A browser sends an `Origin` with every `POST`: an action whose `Origin` isn't the page's own host (`x-forwarded-host` behind a proxy) is refused with **403**, whatever cookies it carries — a form on another site can't call your actions. An action that throws answers **500** without JavaScript; from JavaScript, the error reaches the caller.

@@ -7,7 +7,7 @@ import { Suspense } from 'react'
 import { getCookie } from 'hono/cookie'
 import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
-import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, RefreshButton } from './client'
+import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, LeaveButton, RefreshButton } from './client'
 import { Heavy } from './heavy'
 
 function Layout(props: LayoutProps) {
@@ -137,6 +137,7 @@ function Notes() {
       <form action={writeAndLeave}>
         <button id="leave">Write and leave</button>
       </form>
+      <LeaveButton leave={writeAndLeave} />
     </>
   )
 }

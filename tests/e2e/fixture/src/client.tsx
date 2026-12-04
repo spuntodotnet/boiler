@@ -55,3 +55,19 @@ export function HydratedButton() {
     </button>
   )
 }
+
+/** Calls an action that redirects, from JavaScript: notes what the call resolved to (`window.leaveCall`). */
+export function LeaveButton(props: { leave: () => Promise<void> }) {
+  return (
+    <button
+      id="leave-js"
+      onClick={() => {
+        const w = window as { leaveCall?: { settled: boolean; value?: unknown } }
+        w.leaveCall = { settled: false }
+        props.leave().then((value) => (w.leaveCall = { settled: true, value }))
+      }}
+    >
+      Write and leave (JS)
+    </button>
+  )
+}

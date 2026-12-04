@@ -14,7 +14,7 @@ import { asGet, isFormAction, parseRenderRequest, sameOrigin } from './request.j
 
 async function fetch(request: Request, env?: unknown, executionCtx?: unknown): Promise<Response> {
   const { isRsc, actionId, request: req, url } = parseRenderRequest(request)
-  const context: RenderContext = { isRsc, nojs: url.searchParams.has('__nojs'), signal: request.signal }
+  const context: RenderContext = { isRsc, nojs: url.searchParams.has('__nojs'), signal: request.signal, url: url.pathname + url.search }
   const page = () => renderContext.run(context, () => app.fetch(asGet(req, url), env, executionCtx as any))
 
   if (actionId) {

@@ -11,6 +11,8 @@ export type RenderContext = {
   status?: number
   /** aborted when the client goes away: the render stops */
   signal?: AbortSignal
+  /** the page's address, path and query: what `useLocation()` says while the server renders it */
+  url?: string
   /**
    * A server action posted to this page, waiting for the page's route: it runs
    * when the route calls `c.render`, after the app's middlewares (its session),

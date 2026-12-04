@@ -18,7 +18,7 @@ A `Hono` app with `c.render`. Generic like `Hono`: `createApp<{ Bindings: …; V
 
 ### `c.render(page, props?)`
 
-Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
+Renders `page` (a React node) in the layout. Returns `Promise<Response>`, with the headers and cookies the route set on `c` before it.
 
 | Prop | |
 |---|---|
@@ -97,7 +97,15 @@ For client components ([Navigation](/docs/navigation)).
 
 ### `navigate(href, options?)`
 
-Goes to `href` like a click on a link. `replace: true` replaces the current history entry. Another origin: a normal page load.
+Goes to `href` like a click on a link. `replace: true` replaces the current history entry. `shallow: true` changes the address only: the page isn't fetched again ([Navigation](/docs/navigation#changing-the-address-only)). Another origin: a normal page load.
+
+### `useLocation()`
+
+`{ pathname, search, hash }` of the address, updated by every navigation (shallow ones, back and forward included). On the server, the request's (no `hash`).
+
+### `useSearchParams()`
+
+The query of the address, as `URLSearchParams`.
 
 ### `refresh()`
 

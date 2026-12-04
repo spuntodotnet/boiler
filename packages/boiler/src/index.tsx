@@ -111,12 +111,17 @@ export function createApp<E extends Env = Env>(options: AppOptions<E> = {}) {
         return c.body(null, 204)
       }
       const { status, ...meta } = props ?? {}
-      return renderPage(
+      const res = await renderPage(
         <Layout {...meta} c={c}>
           {page}
         </Layout>,
         status,
       )
+      // c.newResponse, not the bare Response: what the route set on the
+      // context before rendering (setCookie(c, …), c.header()) goes with the
+      // page. Hono keeps those headers for the responses it makes, and drops
+      // them when a handler returns a Response of its own.
+      return c.newResponse(res.body, res)
     })
     await next()
   })

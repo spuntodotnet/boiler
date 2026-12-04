@@ -1,6 +1,9 @@
 // @spunto/boiler/navigation: for client components ('use client').
-import { useSyncExternalStore } from 'react'
-import { type NavigationState, refreshPage, reloads, serverSnapshot, snapshot, subscribe } from './runtime/navigation-store.js'
+import { useContext, useMemo, useSyncExternalStore } from 'react'
+import {
+  type NavigationState, pageOnScreen, refreshPage, reloads, ServerLocation, serverSnapshot, type ShallowState, snapshot, subscribe,
+  subscribeLocation,
+} from './runtime/navigation-store.js'
 
 export type { NavigationState }
 
@@ -34,16 +37,47 @@ export function useHydrated(): boolean {
  * swapped in, the top of the page (or its #hash) is shown. Another origin, or
  * a path of `boiler({ reload })`: a normal page load. `replace` replaces
  * the current history entry instead of adding one.
+ *
+ * `shallow`: only the address changes — the page isn't fetched again, the
+ * scroll stays. For what only client components read (an open panel, a selected
+ * row, a tab drawn in the browser): they see it with `useLocation()` or
+ * `useSearchParams()`. Back and forward between such entries fetch nothing
+ * either; a reload, or a link to the address, renders it on the server.
  */
-export function navigate(href: string, options: { replace?: boolean } = {}) {
+export function navigate(href: string, options: { replace?: boolean; shallow?: boolean } = {}) {
   const url = new URL(href, window.location.href)
   if (url.origin !== window.location.origin || reloads(url.pathname)) {
     window.location.assign(url)
     return
   }
-  if (options.replace) window.history.replaceState(null, '', url)
-  else window.history.pushState(null, '', url)
+  const state: ShallowState | null = options.shallow ? { boiler: { page: pageOnScreen() } } : null
+  if (options.replace) window.history.replaceState(state, '', url)
+  else window.history.pushState(state, '', url)
 }
+
+const browserLocation = () => window.location.pathname + window.location.search + window.location.hash
+
+/**
+ * The address, in a client component: `{ pathname, search, hash }`, updated by
+ * every navigation, shallow ones and back/forward included. While the server
+ * renders the page, the request's (without its #hash, which browsers don't send).
+ */
+export function useLocation(): { pathname: string; search: string; hash: string } {
+  const server = useContext(ServerLocation)
+  const href = useSyncExternalStore(subscribeLocation, browserLocation, () => server)
+  return useMemo(() => {
+    const url = new URL(href, 'http://x')
+    return { pathname: url.pathname, search: url.search, hash: url.hash }
+  }, [href])
+}
+
+/** The query of the address (`useLocation().search`), parsed. */
+export function useSearchParams(): URLSearchParams {
+  const { search } = useLocation()
+  return useMemo(() => new URLSearchParams(search), [search])
+}
+
+
 
 /**
  * Renders the current page again on the server and reconciles it, keeping

@@ -78,7 +78,52 @@ export function negotiate(accept: string | undefined): 'br' | 'gzip' | undefined
   return takes('br') ? 'br' : takes('gzip') ? 'gzip' : undefined
 }
 
-// Compresses the response on its way out, unless it already is (a `.br` file) or says not to (`no-transform`).
+/** Under this, a body isn't worth compressing: it fits in a packet anyway, and the encoding would only add to it. */
+const SMALL = 1024
+
+/**
+ * The beginning of a body, as far as it comes without waiting: `whole` if it ended under SMALL, otherwise the same
+ * body, unchanged. A streamed page pauses after its shell (the next turn of the event loop): reading stops there, so
+ * its shell isn't held back.
+ */
+type Bytes = Uint8Array<ArrayBuffer>
+async function head(body: ReadableStream<Bytes>): Promise<{ whole: Bytes; body?: undefined } | { whole?: undefined; body: ReadableStream<Bytes> }> {
+  const reader = body.getReader()
+  const chunks: Bytes[] = []
+  let size = 0
+  let pending: Promise<ReadableStreamReadResult<Bytes>> | undefined
+  while (size < SMALL) {
+    const read = (pending = reader.read())
+    const r = await Promise.race([read, new Promise<'pause'>((resolve) => setImmediate(() => resolve('pause')))])
+    if (r === 'pause') break
+    pending = undefined
+    if (r.done) {
+      const whole = new Uint8Array(size)
+      let at = 0
+      for (const chunk of chunks) whole.set(chunk, (at += chunk.byteLength) - chunk.byteLength)
+      return { whole }
+    }
+    chunks.push(r.value)
+    size += r.value.byteLength
+  }
+  return {
+    body: new ReadableStream<Bytes>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk)
+      },
+      async pull(controller) {
+        const r = await (pending ?? reader.read())
+        pending = undefined
+        if (r.done) controller.close()
+        else controller.enqueue(r.value)
+      },
+      cancel: (reason) => reader.cancel(reason),
+    }),
+  }
+}
+
+// Compresses the response on its way out, unless it already is (a `.br` file), says not to (`no-transform`) or is
+// too small to gain from it.
 const compress: MiddlewareHandler = async (c, next) => {
   await next()
   const res = c.res
@@ -91,11 +136,23 @@ const compress: MiddlewareHandler = async (c, next) => {
     res.headers.has('content-encoding') ||
     !COMPRESSIBLE.test(res.headers.get('content-type') ?? '') ||
     /\bno-transform\b/i.test(res.headers.get('cache-control') ?? '') ||
-    Number(res.headers.get('content-length') ?? Infinity) < 1024 // a packet anyway
+    Number(res.headers.get('content-length') ?? Infinity) < SMALL // a packet anyway
   )
     return
   const encoding = negotiate(c.req.header('accept-encoding'))
-  c.res = new Response(encoding ? compressStream(res.body, encoding) : res.body, res)
+  let body = res.body
+  // A body that doesn't say its length (Hono's c.json, c.text…) may be a few bytes all the same: what of it comes
+  // without waiting is read first, and a body that ends under SMALL goes as it is, with its length.
+  if (encoding && !res.headers.has('content-length')) {
+    const start = await head(res.body)
+    if (start.whole) {
+      c.res = new Response(start.whole, res)
+      c.res.headers.set('content-length', String(start.whole.byteLength))
+      return
+    }
+    body = start.body
+  }
+  c.res = new Response(encoding ? compressStream(body, encoding) : body, res)
   c.res.headers.append('vary', 'accept-encoding')
   if (!encoding) return
   c.res.headers.delete('content-length')

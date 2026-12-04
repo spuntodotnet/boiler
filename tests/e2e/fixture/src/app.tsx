@@ -105,6 +105,7 @@ app.get('/long', (c) =>
   ),
 )
 app.get('/data.json', (c) => c.json({ ok: true }))
+app.get('/big.json', (c) => c.json({ items: Array.from({ length: 200 }, (_, i) => ({ id: i, name: `item ${i}` })) }))
 // A route that sets a cookie and a header before it renders: a last visit, a preference.
 app.get('/visited', (c) => {
   setCookie(c, 'visited', 'yes', { path: '/' })

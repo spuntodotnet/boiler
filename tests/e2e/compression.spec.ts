@@ -16,7 +16,7 @@ test('the build files come precompressed, the RSC payload and JSON compressed on
   const script = html.match(/\/assets\/index-[\w-]+\.js/)![0]
   for (const [path, encoding] of [
     [script, 'br'],
-    ['/a?__rsc', 'br'],
+    ['/notes?__rsc', 'br'], // 1.7 kB (/a's, under 1 kB, goes as it is)
     ['/long', 'br'],
   ]) {
     const res = await request.get(`${base}${path}`, { headers: { 'accept-encoding': 'br, gzip' } })
@@ -30,4 +30,16 @@ test('the build files come precompressed, the RSC payload and JSON compressed on
   // a few bytes are sent as they are
   const json = await request.get(`${base}/data.json`, { headers: { 'accept-encoding': 'br' } })
   expect(await json.json()).toEqual({ ok: true })
+})
+
+test("a few bytes that don't say their length go as they are, with it; more of them are compressed", async () => {
+  // fetch, not Playwright's request: it would add its own accept-encoding and decode the body
+  const small = await fetch(`${base}/data.json`, { headers: { 'accept-encoding': 'br, gzip' } })
+  expect(small.headers.get('content-encoding')).toBeNull()
+  expect(small.headers.get('content-length')).toBe('11')
+  expect(small.headers.get('vary')).toBeNull()
+  expect(await small.text()).toBe('{"ok":true}')
+  const big = await fetch(`${base}/big.json`, { headers: { 'accept-encoding': 'br, gzip' } })
+  expect(big.headers.get('content-encoding')).toBe('br')
+  expect((await big.json()).items).toHaveLength(200)
 })

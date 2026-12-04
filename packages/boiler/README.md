@@ -52,6 +52,7 @@ export const api = new Hono().post(
 docs(api, { title: 'My API' }) // /api/openapi.json, /api/docs
 ```
 
-`vite` to develop, `vite build` then `boiler start` in production.
+`vite` to develop, `vite build` then `boiler start` in production — or `boiler({ export: true })`, and `vite build`
+also writes the site as static files (HTML and RSC payloads) for any static host.
 
 **Docs: https://boiler.spunto.net** · Source: https://github.com/spuntodotnet/boiler · MIT

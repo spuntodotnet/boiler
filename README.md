@@ -23,9 +23,9 @@ export default app
 
 | | |
 |---|---|
-| `packages/boiler` | the framework, published as `@spunto/boiler`: the Vite plugin (`vite.ts`), the runtime (`runtime/`: server entry, `c.render`, SSR, hydration and navigation), `createApp` (`index.tsx`), `route` / `openapi` / `docs` (`api.ts`), `boiler start` (`bin/`) |
+| `packages/boiler` | the framework, published as `@spunto/boiler`: the Vite plugin (`vite.ts`), the runtime (`runtime/`: server entry, `c.render`, SSR, hydration and navigation), `createApp` (`index.tsx`), `route` / `openapi` / `docs` (`api.ts`), the static export (`export.ts`), `boiler start` (`bin/`) |
 | `packages/create-boiler` | `npm create @spunto/boiler`, published as `@spunto/create-boiler`: the CLI (`src/`) and the app it copies (`template/`, a workspace built and typechecked with the others) |
-| `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog) |
+| `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog), `docs` (MDX, exported to static files) |
 | `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
 | `tests/e2e` | the browser tests (Playwright) and their fixture app |
 | `site` | https://boiler.spunto.net, built with Boiler: the home (`site/src/home.ts`: its sections, words and sourced figures, drawn by the sections of Spunto's brand kit and checked by its `checkEdition` at build time), the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |

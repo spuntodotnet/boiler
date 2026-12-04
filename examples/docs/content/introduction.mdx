@@ -1,0 +1,17 @@
+---
+title: Introduction
+description: What this site is, and how it is built.
+order: 1
+---
+
+This is a documentation site written in MDX and built by **Boiler**, then exported to plain files: HTML for each
+page, its RSC payload next to it, and the scripts of the client components. Any static host serves it.
+
+## Navigation
+
+Links between pages don't reload the document: the browser fetches the next page's payload, a file, and React swaps
+it in. The search box in the header keeps what you typed.
+
+## Without JavaScript
+
+Every page is complete HTML. Turn JavaScript off: the links are links, the pages are the same.

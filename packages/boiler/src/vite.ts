@@ -1,13 +1,16 @@
 // The Vite plugin: RSC (two module graphs), React, and the framework's entries
 // wired to the user's app.
 import react from '@vitejs/plugin-react'
-import rsc from '@vitejs/plugin-rsc'
+import rsc, { getPluginApi } from '@vitejs/plugin-rsc'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import type { PluginOption } from 'vite'
+import type { ExportOptions } from './export.js'
+
+export type { ExportOptions }
 
 export type BoilerOptions = {
   /** the module whose default export is the Hono app; `src/app.tsx` by default */
@@ -34,6 +37,12 @@ export type BoilerOptions = {
    * it for an RSC payload first: `data-reload` for links you don't write.
    */
   reload?: string[]
+  /**
+   * A static export: `vite build` also writes `dist/static`, the app's pages as files (their HTML and RSC payload)
+   * with its other GET routes and the client's files, for any static host. What needs a server (a server action, a
+   * route other than GET, a cookie, a dynamic route of which no page is listed or linked to) fails the build.
+   */
+  export?: boolean | ExportOptions
 }
 
 const APP_ID = 'virtual:spunto-boiler/app'
@@ -76,6 +85,7 @@ async function precompress(dir: string) {
 
 export default function boiler(options: BoilerOptions = {}): PluginOption[] {
   const allowedHosts = options.allowedHosts ?? ['.spunto.net']
+  const reload = (options.reload ?? []).map((p) => p.replace(/\/+$/, '') || '/')
   let root = process.cwd()
   return [
     {
@@ -121,7 +131,7 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
         return {
           define: {
             __BOILER_ASSETS__: JSON.stringify(assets),
-            __BOILER_RELOAD__: JSON.stringify((options.reload ?? []).map((p) => p.replace(/\/+$/, '') || '/')),
+            __BOILER_RELOAD__: JSON.stringify(reload),
           },
           server: { allowedHosts },
           preview: { allowedHosts },
@@ -145,6 +155,34 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
       applyToEnvironment: (environment) => environment.name === 'client',
       async writeBundle() {
         await precompress(this.environment.config.build.outDir)
+      },
+    },
+    {
+      name: 'spunto-boiler:export',
+      apply: 'build',
+      // after plugin-rsc's, which builds the three environments
+      buildApp: {
+        order: 'post',
+        async handler(builder) {
+          if (!options.export) return
+          const { exportStatic } = await import('./export.js')
+          const exportOptions = options.export === true ? {} : options.export
+          const client = path.resolve(root, builder.environments.client!.config.build.outDir)
+          // the server actions plugin-rsc found in the app (`metaMap` since 0.5.x; the record before)
+          const manager = getPluginApi(builder.config)?.manager
+          const references = manager?.serverReferences?.metaMap ?? new Map(Object.entries(manager?.serverReferenceMetaMap ?? {}))
+          const actions = [...references.values()].map((meta) => path.relative(root, meta.importId))
+          const out = path.resolve(root, exportOptions.outDir ?? path.join(path.dirname(client), 'static'))
+          const { pages } = await exportStatic({
+            ...exportOptions,
+            client,
+            rsc: path.resolve(root, builder.environments.rsc!.config.build.outDir),
+            out,
+            reload,
+            actions,
+          })
+          builder.config.logger.info(`static export: ${pages} paths in ${path.relative(root, out)}`)
+        },
       },
     },
   ]

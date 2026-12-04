@@ -79,9 +79,10 @@ Zod 4, re-exported.
 | `allowedHosts` | hosts the dev and preview servers accept besides localhost, `['.spunto.net']`; `true` for any |
 | `serverSourcemaps` | source maps for the server builds, applied by `boiler start`: production stack traces name your files and lines; `true` |
 | `reload` | `string[]` — paths of the same origin the app doesn't serve (and what's under them): links and `navigate()` to them load the page for real; `[]` |
+| `export` | `true` or `{ paths, crawl, outDir }` — `vite build` also writes `dist/static`, the app as files for a static host ([Static export](/docs/static-export)). `paths`: `string[]` or `() => string[] \| Promise<string[]>`, the paths to render besides the GET routes without parameters and the pages their links lead to; `crawl`: follow the links, `true`; `outDir`: `static` next to the build's `client` |
 | `clientChunks` | `(meta: { id, normalizedId, serverChunk }) => string \| undefined` — the browser chunk of each client component module (`@vitejs/plugin-rsc`'s option); one chunk per module by default, so a page loads only the client components it uses |
 
-`vite build` writes `dist/client` (the browser's files, each compressible one with a `.br` and a `.gz`), `dist/rsc` and `dist/ssr`. `build.outDir` (or `vite build --outDir out`) moves the three: `out/client`, `out/rsc`, `out/ssr` — serve them with `boiler start out` or `loadBuild({ dist: 'out' })`.
+`vite build` writes `dist/client` (the browser's files, each compressible one with a `.br` and a `.gz`), `dist/rsc` and `dist/ssr` — with `export`, `dist/static` too. `build.outDir` (or `vite build --outDir out`) moves the three: `out/client`, `out/rsc`, `out/ssr` — serve them with `boiler start out` or `loadBuild({ dist: 'out' })`.
 
 ## `@spunto/boiler/navigation`
 
@@ -130,6 +131,7 @@ Creates an app in a folder (`@spunto/create-boiler`, released with `@spunto/boil
 | | |
 |---|---|
 | `?__rsc` | answer the page's RSC payload instead of HTML |
+| `<page>.rsc.txt` | in a [static export](/docs/static-export), the page's RSC payload as a file: `/docs/api` → `/docs/api.rsc.txt`, `/` → `/index.rsc.txt` |
 | `x-rsc-action` | the id of a server action called from JS |
 | `?__nojs` | serve the page without its scripts (to try it without JS) |
 | `data-reload` | on a link: a full page load instead of a client-side navigation |

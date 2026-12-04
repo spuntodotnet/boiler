@@ -86,7 +86,37 @@ export async function renderHTML(
         nonce: options?.nonce,
       }),
     )
+  } else {
+    // Boiler: without JavaScript, no payload to inline (its copy of the stream
+    // is let go, not buffered) and nothing preloaded either — the
+    // `<link rel="modulepreload">` React adds for the page's client components
+    // would have the browser download code it never runs.
+    void rscStream2.cancel()
+    responseStream = responseStream.pipeThrough(withoutModulePreloads())
   }
 
   return { stream: responseStream, status }
+}
+
+const MODULE_PRELOAD = /<link\b[^>]*\brel="modulepreload"[^>]*>/g
+
+/** Removes the `<link rel="modulepreload">` tags from an HTML stream, one cut across two chunks included. */
+function withoutModulePreloads(): TransformStream<Uint8Array, Uint8Array> {
+  const decoder = new TextDecoder()
+  const encoder = new TextEncoder()
+  let carry = ''
+  return new TransformStream({
+    transform(chunk, controller) {
+      let text = carry + decoder.decode(chunk, { stream: true })
+      // a tag still open at the end of the chunk waits for the next one
+      const open = text.lastIndexOf('<')
+      carry = open >= 0 && text.indexOf('>', open) < 0 ? text.slice(open) : ''
+      if (carry) text = text.slice(0, open)
+      if (text) controller.enqueue(encoder.encode(text.replace(MODULE_PRELOAD, '')))
+    },
+    flush(controller) {
+      const rest = carry + decoder.decode()
+      if (rest) controller.enqueue(encoder.encode(rest.replace(MODULE_PRELOAD, '')))
+    },
+  })
 }

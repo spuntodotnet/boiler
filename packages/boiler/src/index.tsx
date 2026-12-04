@@ -11,6 +11,15 @@ export type PageProps = {
   description?: string
   /** the response's HTTP status (404…) */
   status?: number
+  /**
+   * `false`: the page is sent as plain HTML — no React in the browser, no
+   * payload inlined, no module preloaded. For a page of content without client
+   * components (an article, a doc page): its links load the next page for real.
+   * Client components on it (the layout's too) are drawn but stay inert. A
+   * navigation from a page with JavaScript still renders it client-side.
+   * The layout receives it (`js`), to swap a client widget for something inert.
+   */
+  js?: boolean
 }
 
 export type LayoutProps<E extends Env = any> = Omit<PageProps, 'status'> & {
@@ -116,6 +125,7 @@ export function createApp<E extends Env = Env>(options: AppOptions<E> = {}) {
           {page}
         </Layout>,
         status,
+        { js: meta.js },
       )
       // c.newResponse, not the bare Response: what the route set on the
       // context before rendering (setCookie(c, …), c.header()) goes with the

@@ -111,6 +111,30 @@ The query of the address, as `URLSearchParams`.
 
 Renders the current page again on the server and reconciles it, keeping client state ([Navigation](/docs/navigation#reading-the-page-again)). Returns a `Promise<void>`, resolved once the page is handed to React, rejected if the network or the server fails. A newer navigation wins over it; during a navigation it does nothing. On the server it does nothing.
 
+## `@spunto/boiler/docs`
+
+Documentation from a CMS, served as the app's pages ([Docs from a CMS](/docs/cms-docs)).
+
+### `createDocs(options)`
+
+Reads the source now, then every `every` ms (300 000) in a loop of the process; `wait`: how long a visit waits for the first read (10 000). Returns `{ current(), renamed(slug), refresh(), stop() }`: `current()` is the last read (`{ loadedAt, tree, pages, slugs, files }`, `pages` by slug), `null` if none succeeded yet. A failed read keeps the previous one. One loop per source `key` and process.
+
+### `spuntoCms(options)`
+
+The published pages of a list of Spunto CMS, its sub-pages under them. `workspace`, `collection` (ids), `apiKey` (a viewer's is enough), `url` (`https://cms.spunto.net/api`).
+
+### `staticSource(pages, files?)`
+
+Pages written in code: `{ id, title, icon?, blocks, children? }[]`, and images by id (`{ type, body }`).
+
+### `docsRoutes(docs, options?)`
+
+A Hono app to mount (`app.route('/docs', docsRoutes(docs))`): `/` redirects to the first page, `/:slug` renders a page in the app's layout (`404` if unknown, `301` from a renamed page's old slug, `503` until the first read), `/files/:id` its images. `title`: after each page's title in `<title>`.
+
+### `DocsView`, `DocArticle`, `docDescription(page)`, `slugify(text)`
+
+The tree, page and headings as `docsRoutes()` draws them (`{ docs, page, base }`); one page's body for a page of your own (`{ docs, page, base, files? }`); a page's description; the slug of a title.
+
 ## `@spunto/boiler/server`
 
 ### `loadBuild(options?)`

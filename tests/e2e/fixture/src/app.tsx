@@ -1,7 +1,7 @@
 // The app the e2e tests drive: fast and slow pages, a streamed one, a long page with an
 // anchor, a JSON route, a page that refreshes itself, client components in the
 // layout, one used by a single page (/heavy), and server actions that read the
-// session a middleware set (/notes, /private).
+// session a middleware set (/notes, /private), and docs (/help, src/docs.ts).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
 import { Suspense } from 'react'
 import { getCookie, setCookie } from 'hono/cookie'
@@ -9,6 +9,8 @@ import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
 import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, LeaveButton, Panel, RefreshButton } from './client'
 import { Heavy } from './heavy'
+import { docsRoutes } from '@spunto/boiler/docs'
+import { docs } from './docs'
 
 function Layout(props: LayoutProps) {
   return (
@@ -165,5 +167,8 @@ function Notes() {
 app.get('/notes', (c) => c.render(<Notes />, { title: 'Notes' }))
 // Visitors are sent away: an action posted here by one of them doesn't run.
 app.get('/private', (c) => (c.var.user ? c.render(<Notes />, { title: 'Private' }) : c.redirect('/a')))
+
+// Docs, as a CMS gives them (src/docs.ts).
+app.route('/help', docsRoutes(docs, { title: 'Fixture' }))
 
 export default app

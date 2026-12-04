@@ -1,6 +1,6 @@
 {
   "name": "@spunto/create-boiler",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Creates a Boiler app: npm create @spunto/boiler@latest my-app",
   "type": "module",
   "license": "MIT",

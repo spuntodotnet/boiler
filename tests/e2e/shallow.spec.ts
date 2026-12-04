@@ -7,6 +7,7 @@ test('a shallow navigation changes the address, not the page: no request, back a
   page.on('request', (r) => { if (new URL(r.url()).searchParams.has('__rsc')) rsc.push(r.url()) })
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${base}/panel`)
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', '')
   const renders = await page.locator('#panel-renders').textContent()
@@ -25,8 +26,10 @@ test('a shallow navigation changes the address, not the page: no request, back a
 })
 
 test('the server renders a shallow address like any other: a reload hydrates without a mismatch', async ({ page }) => {
+  // React reports a hydration mismatch as a page error, not on the console
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${base}/panel?panel=open`)
   await expect(page.locator('#panel')).toHaveText('panel open')
   await expect(page.locator('#where')).toHaveText('/panel')

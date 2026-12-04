@@ -64,7 +64,11 @@ const browserLocation = () => window.location.pathname + window.location.search 
  */
 export function useLocation(): { pathname: string; search: string; hash: string } {
   const server = useContext(ServerLocation)
-  const href = useSyncExternalStore(subscribeLocation, browserLocation, () => server)
+  // the snapshot hydration renders with: the request's address on the server, the same one in the browser (its
+  // address bar, without the #hash the server never saw) — not the context, which only the server render provides
+  const href = useSyncExternalStore(subscribeLocation, browserLocation, () =>
+    typeof window === 'undefined' ? server : window.location.pathname + window.location.search,
+  )
   return useMemo(() => {
     const url = new URL(href, 'http://x')
     return { pathname: url.pathname, search: url.search, hash: url.hash }

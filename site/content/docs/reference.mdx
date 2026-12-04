@@ -84,6 +84,10 @@ For client components ([Navigation](/docs/navigation)).
 
 Goes to `href` like a click on a link. `replace: true` replaces the current history entry. Another origin: a normal page load.
 
+### `refresh()`
+
+Renders the current page again on the server and reconciles it, keeping client state ([Navigation](/docs/navigation#reading-the-page-again)). Returns a `Promise<void>`, resolved once the page is handed to React, rejected if the network or the server fails. A newer navigation wins over it; during a navigation it does nothing. On the server it does nothing.
+
 ## `@spunto/boiler/server`
 
 ### `loadBuild(options?)`

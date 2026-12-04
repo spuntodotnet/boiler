@@ -1,6 +1,6 @@
 'use client'
 
-import { navigate, useNavigation } from '@spunto/boiler/navigation'
+import { navigate, refresh, useNavigation } from '@spunto/boiler/navigation'
 import { useState } from 'react'
 
 export function Indicator() {
@@ -33,4 +33,14 @@ export function GoButton(props: { href: string; replace?: boolean }) {
 /** Throws while rendering, on the server (SSR) as in the browser. */
 export function ClientBoom(): never {
   throw new Error('boom: in a client component')
+}
+
+/** Renders the page again on the server; counts the refreshes it saw end. */
+export function RefreshButton() {
+  const [done, setDone] = useState(0)
+  return (
+    <button id="refresh" onClick={() => refresh().then(() => setDone((n) => n + 1))}>
+      refreshed {done}
+    </button>
+  )
 }

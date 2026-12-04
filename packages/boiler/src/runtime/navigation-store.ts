@@ -31,3 +31,11 @@ export const subscribe = (listener: () => void) => {
 }
 export const snapshot = () => state
 export const serverSnapshot = () => IDLE
+
+// How the browser entry fetches the current page again (`refresh()`): set
+// once hydrated. Before that, and on the server, there is nothing to refresh.
+let refresher: (() => Promise<void>) | undefined
+export const setRefresher = (fetchPage: () => Promise<void>) => {
+  refresher = fetchPage
+}
+export const refreshPage = () => refresher?.() ?? Promise.resolve()

@@ -60,6 +60,43 @@ test('a link with a #hash shows its target; a new page starts at its top', async
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
+// A page long enough to scroll, left from far down: back and forward land where it was, once it is rendered — not
+// where the browser put the page still on screen (B is too short to scroll that far).
+const leaveLongFromFarDown = async (page: import('@playwright/test').Page) => {
+  await page.goto(`${base}/long`)
+  await expect(page.locator('#indicator')).toHaveText('idle')
+  await page.evaluate(() => scrollTo(0, 2500))
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('nav a[href="/b"]')!.click())
+  await expect(page.locator('h1')).toHaveText('Page B')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+}
+
+test('back and forward return to where each page was scrolled', async ({ page }) => {
+  await leaveLongFromFarDown(page)
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Page Long')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(2500)
+  await page.goForward()
+  await expect(page.locator('h1')).toHaveText('Page B')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('back after a reload, and back through a #hash of the same page, still land where they were', async ({ page }) => {
+  await leaveLongFromFarDown(page)
+  await page.reload()
+  await expect(page.locator('#indicator')).toHaveText('idle')
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Page Long')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(2500)
+  await page.evaluate(() => {
+    scrollTo(0, 800)
+    document.querySelector<HTMLAnchorElement>('nav a[href="/long#end"]')!.click() // the same page, another #hash
+  })
+  await expect(page.locator('#end')).toBeInViewport()
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(800)
+})
+
 test('a link to something that is not a page loads it for real', async ({ page }) => {
   await page.click('nav >> text=JSON')
   await expect(page).toHaveURL(`${base}/data.json`)

@@ -13,7 +13,7 @@ Links are plain `<a href>`. Once the page is hydrated, Boiler takes over same-or
 2. **The browser fetches `B?__rsc`.** On the server it is an ordinary request through your Hono app — middlewares, the route, `c.render(<PageB />)` — answered as an RSC payload instead of HTML.
 3. **A stays on screen, interactive, until B is ready** (a React transition): no blank page. Sections of B inside `<Suspense>` stream in as on a first visit.
 4. **React reconciles A's tree with B's**: a client component that stays in place keeps its state (a search box in the layout keeps what you typed); one that goes away loses it.
-5. **The new page shows its top**, or the element of its `#hash` (`/docs/api#a-typed-client`). Back and forward keep the scroll where it is.
+5. **The new page shows its top**, or the element of its `#hash` (`/docs/api#a-typed-client`). **Back and forward return to where the page was scrolled**, once it is rendered — not on the page still on screen, which the browser would scroll at once, before the one it belongs to has arrived. Boiler keeps a position per history entry (the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API)'s entry key, in `sessionStorage` across a reload); a browser without that API restores the scroll by itself, as before.
 
 A link that only changes the `#hash` of the current page isn't a navigation: the browser scrolls, nothing is fetched.
 

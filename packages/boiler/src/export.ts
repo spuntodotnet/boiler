@@ -18,12 +18,18 @@ export type ExportOptions = {
   crawl?: boolean
   /** Where the files go: `static` next to the build's `client`, `rsc` and `ssr` (`dist/static`) by default. */
   outDir?: string
+  /**
+   * The site's address once deployed (`https://docs.example.com`), `http://localhost` by default. Every path is
+   * rendered as a request to it, so `c.req.url` says it (a sitemap's or an `og:image`'s absolute address), and what
+   * the pages point to at it — an absolute link, a `<link href>`, an `og:image` — is the site's own: exported too.
+   */
+  origin?: string
 }
 
 type Route = { method: string; path: string }
 type Server = { routes?: Route[]; prerender?: (request: Request) => Promise<Response> }
 
-// Requests are made to this origin: the app sees it in `c.req.url`.
+// Requests are made to this origin unless the app names its own (`origin`): the app sees it in `c.req.url`.
 const ORIGIN = 'http://localhost'
 // A path no app serves, for its not-found page: 404.html.
 const NOT_FOUND = '/__boiler/not-found'
@@ -55,13 +61,19 @@ export function unexported(patterns: string[], exported: string[]) {
   })
 }
 
-/** The same-origin links of a page (`<a href>`), as paths, without their query or #hash. */
-export function links(html: string, page: string): string[] {
+/**
+ * What a page points to on its own site, as paths without their query or #hash: its links (`<a href>`), what its head
+ * links to (`<link href>`: a canonical, an alternate, an icon) and the absolute addresses of its `<meta>` (`og:image`,
+ * `twitter:image`) — a `content` is text unless it is a URL of the site.
+ */
+export function links(html: string, page: string, origin = ORIGIN): string[] {
   const found = new Set<string>()
-  for (const [, href] of html.matchAll(/<a\s[^>]*?\bhref="([^"]*)"/g)) {
-    const url = new URL(href!.replaceAll('&amp;', '&'), ORIGIN + page)
-    if (url.origin === ORIGIN && /^https?:$/.test(url.protocol)) found.add(url.pathname)
+  const add = (href: string) => {
+    const url = new URL(href.replaceAll('&amp;', '&'), origin + page)
+    if (url.origin === origin && /^https?:$/.test(url.protocol)) found.add(url.pathname)
   }
+  for (const [, href] of html.matchAll(/<(?:a|link)\s[^>]*?\bhref="([^"]*)"/g)) add(href!)
+  for (const [, content] of html.matchAll(/<meta\s[^>]*?\bcontent="([^"]*)"/g)) if (content!.startsWith(`${origin}/`)) add(content!)
   return [...found]
 }
 
@@ -82,6 +94,7 @@ export async function exportStatic(options: ExportOptions & {
   actions: string[]
 }) {
   process.env.NODE_ENV ??= 'production' // as `loadBuild()`: the server build's React in production mode
+  const origin = options.origin ? new URL(options.origin).origin : ORIGIN
   const server: Server = (await import(pathToFileURL(path.join(options.rsc, 'index.js')).href)).default
   if (!server.prerender) throw new Error('boiler: the server build has no prerender(): build it with this version')
 
@@ -93,7 +106,7 @@ export async function exportStatic(options: ExportOptions & {
   const listed = typeof options.paths === 'function' ? await options.paths() : (options.paths ?? [])
   // where each path was found: a link from a page, or `undefined` (a route, `paths`)
   const queue = new Map<string, string | undefined>()
-  for (const p of [...routes.paths, ...listed]) queue.set(new URL(p, ORIGIN).pathname, undefined)
+  for (const p of [...routes.paths, ...listed]) queue.set(new URL(p, origin).pathname, undefined)
   const reloads = (p: string) => options.reload.some((r) => p === r || p.startsWith(`${r}/`))
 
   await rm(options.out, { recursive: true, force: true })
@@ -121,7 +134,7 @@ export async function exportStatic(options: ExportOptions & {
     const name = decodeURIComponent(pathname)
     // a file of the client's build (public/): `boiler start` serves it before the app, so does the export
     if (await isFile(path.join(options.client, name))) continue
-    const response = await server.prerender(new Request(ORIGIN + pathname))
+    const response = await server.prerender(new Request(origin + pathname))
     if (response.headers.has('set-cookie')) problems.push(`${where}: sets a cookie, which a file can't`)
     if (response.status !== 200) {
       const location = response.headers.get('location')
@@ -141,18 +154,18 @@ export async function exportStatic(options: ExportOptions & {
     const html = await response.text()
     await write(`${staticPage(name)}.html`, html, where)
     // its payload, unless it is an HTML page of its own (not `c.render`): the browser then loads it for real
-    const payload = await server.prerender(new Request(`${ORIGIN}${pathname}?__rsc`))
+    const payload = await server.prerender(new Request(`${origin}${pathname}?__rsc`))
     if (payload.headers.get('content-type')?.startsWith('text/x-component'))
       await write(staticPayload(name), new Uint8Array(await payload.arrayBuffer()), where)
     if (options.crawl !== false)
-      for (const link of links(html, pathname)) if (!queue.has(link) && !reloads(link)) queue.set(link, pathname)
+      for (const link of links(html, pathname, origin)) if (!queue.has(link) && !reloads(link)) queue.set(link, pathname)
   }
 
   for (const pattern of unexported(routes.patterns, exported))
     problems.push(`GET ${pattern}: no page of it exported — list its paths in boiler({ export: { paths } })`)
 
   // The app's not-found page, which static hosts serve for a path they don't have.
-  const notFound = await server.prerender(new Request(ORIGIN + NOT_FOUND))
+  const notFound = await server.prerender(new Request(origin + NOT_FOUND))
   if (notFound.status === 404 && notFound.headers.get('content-type')?.startsWith('text/html'))
     await write('404.html', await notFound.text(), 'the not-found page')
 

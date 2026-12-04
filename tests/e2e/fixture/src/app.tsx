@@ -1,7 +1,8 @@
 // The app the e2e tests drive: fast and slow pages, a long page with an
-// anchor, a JSON route, and client components in the layout.
+// anchor, a JSON route, a page that refreshes itself, and client components in
+// the layout.
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
-import { ClientBoom, Counter, GoButton, Indicator } from './client'
+import { ClientBoom, Counter, GoButton, Indicator, RefreshButton } from './client'
 
 function Layout(props: LayoutProps) {
   return (
@@ -36,6 +37,20 @@ async function Slow() {
   return <h1>Page Slow</h1>
 }
 app.get('/slow', (c) => c.render(<Slow />, { title: 'Slow' }))
+
+// Counts its renders on the server; `?slow` takes 1.5 s.
+let renders = 0
+async function Fresh(props: { slow: boolean }) {
+  if (props.slow) await sleep(1500)
+  return (
+    <>
+      <h1>Page Fresh</h1>
+      <p id="renders">{++renders}</p>
+      <RefreshButton />
+    </>
+  )
+}
+app.get('/fresh', (c) => c.render(<Fresh slow={c.req.query('slow') !== undefined} />, { title: 'Fresh' }))
 
 app.get('/long', (c) =>
   c.render(

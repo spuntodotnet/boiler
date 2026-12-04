@@ -12,7 +12,8 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   documents must keep working.
 - **The runtime is small and read.** `packages/boiler/src/runtime/` starts from `@vitejs/plugin-rsc`'s starter
   (`entry.ssr.tsx`, `entry.browser.tsx`, `error-boundary.tsx`); what Boiler changed there is commented. Keep the
-  whole package under a thousand lines.
+  whole package small enough to read in an evening (about 2,000 lines with comments, at 0.12): every addition
+  earns its place.
 - **Wire conventions are a contract** with apps already deployed (an old tab talks to a new server): `?__rsc`,
   `x-rsc-action`, `$ACTION_` fields, `?__nojs`, `data-reload`, `data-navigating`, and the exports of
   `@spunto/boiler/navigation`. Add, don't rename.

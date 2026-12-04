@@ -31,6 +31,15 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.locator('text=Hidden until opened.')).toBeVisible()
     })
 
+    test('the search finds a page by a word of its text, and leads to the heading it is under', async ({ page }) => {
+      await page.goto(`${base}/help/billing`)
+      await page.fill('input[name=q]', 'acme')
+      await page.press('input[name=q]', 'Enter')
+      await expect(page.locator('.boiler-docs-hits a').first()).toHaveText('Getting started')
+      await page.click('.boiler-docs-hits a >> nth=0')
+      await expect(page).toHaveURL(`${base}/help/getting-started#install`)
+    })
+
     test('an unknown page is a 404 with the tree', async ({ page }) => {
       const res = await page.goto(`${base}/help/nope`)
       expect(res!.status()).toBe(404)
@@ -50,4 +59,9 @@ test('with JavaScript, a page of the docs is a navigation, not a new document', 
   await expect(page.locator('article h1')).toHaveText('Billing')
   await expect(page.locator('#counter')).toHaveText('1')
   expect(documents).toEqual([])
+})
+
+test('the search answers JSON to a search box', async ({ request }) => {
+  const res = await request.get(`${base}/help/_search?q=invoices`, { headers: { accept: 'application/json' } })
+  expect(await res.json()).toEqual({ hits: [expect.objectContaining({ title: 'Billing', href: '/help/billing' })] })
 })

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDocs, type Docs, type DocsSource, docsRoutes, type SourcePage, slugify, staticSource } from '../src/docs'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createDocs, DocBody, type Docs, type DocsSource, docsRoutes, docView, searchDocs, type SourcePage, slugify, staticSource } from '../src/docs'
 
 const page = (id: string, title: string, children: SourcePage[] = []): SourcePage => ({
   id,
@@ -138,5 +139,55 @@ describe('docsRoutes', () => {
     const res = await mounted(docs).request('/help/getting-started')
     expect(res.status).toBe(301)
     expect(res.headers.get('location')).toBe('/help/start-here')
+  })
+})
+
+describe('the view of a page', () => {
+  const tree = [
+    page('a', 'Start'),
+    {
+      ...page('b', 'Billing', [page('c', 'Invoices'), page('d', 'Refunds')]),
+      blocks: [
+        { id: 'h1', type: 'heading', level: 2, indent: 0, text: [{ text: 'Plans' }] },
+        { id: 'p1', type: 'paragraph', indent: 0, text: [{ text: 'Pay by card, see ' }, { text: 'Refunds', mention: 'd' }, { text: '.' }] },
+        { id: 'h2', type: 'heading', level: 2, indent: 0, text: [{ text: 'Plans' }] },
+        { id: 'k1', type: 'code', indent: 0, code: 'acme pay --yearly', language: 'sh' },
+      ],
+    },
+  ]
+
+  it('knows the pages above, before and after, and unique anchors', async () => {
+    const snapshot = (await open({ source: staticSource(tree) }).current())!
+    const invoices = docView(snapshot, snapshot.pages.get('invoices')!, '/docs')
+    expect(invoices.breadcrumbs.map((n) => n.slug)).toEqual(['billing'])
+    expect([invoices.prev?.slug, invoices.next?.slug]).toEqual(['billing', 'refunds'])
+    const billing = docView(snapshot, snapshot.pages.get('billing')!, '/docs')
+    expect(billing.headings.map((h) => h.anchor)).toEqual(['plans', 'plans-2'])
+    expect(billing.files).toBe('/docs/files')
+  })
+
+  it('draws the body with the components given, the defaults for the others', async () => {
+    const snapshot = (await open({ source: staticSource(tree) }).current())!
+    const view = docView(snapshot, snapshot.pages.get('billing')!, '/docs')
+    const html = renderToStaticMarkup(
+      <DocBody view={view} components={{ Code: ({ code, language }) => <pre data-highlighted={language}>{code}</pre> }} />,
+    )
+    expect(html).toContain('<pre data-highlighted="sh">acme pay --yearly</pre>')
+    expect(html).toContain('<h2 id="plans-2">')
+    expect(html).toContain('<a href="/docs/refunds">Refunds</a>')
+  })
+
+  it('searches the titles, the headings and the text, accents aside', async () => {
+    const snapshot = (await open({ source: staticSource(tree) }).current())!
+    expect(searchDocs(snapshot, 'refunds').map((h) => h.slug)).toEqual(['refunds', 'billing'])
+    const [hit] = searchDocs(snapshot, 'yearly')
+    expect(hit).toMatchObject({ slug: 'billing', anchor: 'plans-2' })
+    expect(hit!.excerpt).toContain('acme pay --yearly')
+    // cut between words
+    const long = { ...page('l', 'Long'), blocks: [{ id: 'l1', type: 'paragraph', indent: 0, text: [{ text: `${'lorem ipsum '.repeat(20)}needle ${'dolor sit '.repeat(20)}` }] }] }
+    const [cut] = searchDocs((await open({ source: staticSource([long]) }).current())!, 'needle')
+    expect(cut!.excerpt).toMatch(/^…(lorem|ipsum) .* (dolor|sit)…$/)
+    expect(searchDocs(snapshot, 'STÄRT')[0]!.slug).toBe('start')
+    expect(searchDocs(snapshot, 'card nothing')).toEqual([])
   })
 })

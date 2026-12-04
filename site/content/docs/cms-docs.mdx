@@ -24,7 +24,7 @@ app.route('/docs', docsRoutes(docs, { title: 'Acme' }))
 export default app
 ```
 
-`/docs` opens the first page, `/docs/<slug>` a page (its slug comes from its title), `/docs/files/<id>` the images of the pages. Each page renders in your layout, with its title and description.
+`/docs` opens the first page, `/docs/<slug>` a page (its slug comes from its title), `/docs/files/<id>` the images of the pages, `/docs/_search` the search. Each page renders in your layout, with its title and description.
 
 ## A visit never calls the CMS
 
@@ -39,26 +39,63 @@ The process reads the docs when it starts, then **every 5 minutes** (`every`, in
 
 `docs.refresh()` reads the source now: call it from a webhook of the CMS (`item.published`, `item.unpublished`) if 5 minutes is too long.
 
-## Inside your app
+## Its look
 
-`docsRoutes()` draws the tree of pages, the page and its headings. To show the docs elsewhere — in a signed-in area, under your own sidebar — read them in a route and draw a page with `DocArticle`:
+`docsRoutes()` gets the page's data ready — the tree, the page, its headings, the pages above, before and after, the search — and hands the drawing to **components**. The defaults are plain HTML under `.boiler-docs`, with a small stylesheet that reads well as it is: set `--docs-accent`, `--docs-muted`, `--docs-border` and `--docs-code` to match your app.
+
+A design system gives all of them (here Spunto's, `@spunto/design-system/boiler`: highlighted snippets, ⌘K search, the heading being read):
 
 ```tsx
-import { DocArticle } from '@spunto/boiler/docs'
+import { docsComponents } from '@spunto/design-system/boiler'
+
+app.route('/docs', docsRoutes(docs, { components: docsComponents({ lang: 'fr' }) }))
+```
+
+Or give a few, over the defaults:
+
+```tsx
+app.route('/docs', docsRoutes(docs, {
+  components: { Code: ({ code, language }) => <MyHighlighter code={code} language={language} /> },
+}))
+```
+
+| Component | Props |
+|---|---|
+| `Page` | `view` (a `DocView`: `docs`, `page` — `null` when not found —, `base`, `files`, `headings`, `breadcrumbs`, `prev`, `next`, `title`), `body` (the page's blocks, drawn) |
+| `Heading` | `level` (2 or 3), `anchor`, `children` |
+| `Paragraph`, `Quote`, `Callout`, `InlineCode` | `children` |
+| `List`, `ListItem` | `type` (`bulleted`, `numbered`, `todo`), `children`; `checked` for a to-do |
+| `Code` | `code`, `language` |
+| `Image` | `src`, `alt` |
+| `Table` | `head` (cells, or `null`), `rows` |
+| `Toggle` | `summary`, `children` |
+| `Bookmark` | `href`, `title` |
+| `Link` | `href`, `children`; `page` when it mentions another page of the docs |
+| `Divider` | — |
+
+They are server components: one may be `async` (a highlighter reading its themes) and render client components (a copy button). Their types are `DocsComponents`: a design system that draws them is checked against it where you pass it.
+
+## Search
+
+`/docs/_search?q=` searches the pages kept in memory: every word must appear, accents aside; the title counts most, then the headings, then the text. Asked with `Accept: application/json` it answers `{ hits: [{ title, icon, href, excerpt }] }` (`href` leads to the heading the word is under), for a search box; otherwise it renders a page of results, which is what the default search form gets without JavaScript. `searchDocs(snapshot, query)` is the same search, for a route of your own.
+
+## Inside your app
+
+To show the docs elsewhere — in a signed-in area, under your own sidebar — read them in a route and draw the page with `docView()` and `DocBody`:
+
+```tsx
+import { DocBody, docView } from '@spunto/boiler/docs'
 
 app.get('/app/help/:slug', async (c) => {
   const snapshot = await docs.current()
   const page = snapshot?.pages.get(c.req.param('slug'))
   if (!snapshot || !page) return c.notFound()
-  return c.render(<DocArticle docs={snapshot} page={page} base="/app/help" files="/docs/files" />, { title: page.title })
+  const view = docView(snapshot, page, '/app/help', { files: '/docs/files' })
+  return c.render(<HelpPage title={page.title}><DocBody view={view} /></HelpPage>, { title: page.title })
 })
 ```
 
-`base` is where mentions of other pages lead; `files` where the images are served (`${base}/files` by default).
-
-## Styling
-
-The pages are plain HTML (`nav`, `article`, `h2`, `table`, `details`…) under `.boiler-docs`, with a small stylesheet that reads well as it is. Set `--docs-accent`, `--docs-muted`, `--docs-border` and `--docs-code` to match your app, or style the classes yourself.
+`base` is where mentions of other pages lead; `files` where the images are served (`${base}/files` by default, here those of the public `/docs`). `DocBody` takes `components` too.
 
 ## Another source
 

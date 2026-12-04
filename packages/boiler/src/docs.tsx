@@ -3,8 +3,8 @@
 // The pages are read when the process starts and again every few minutes, by a loop of the process; a visit only
 // reads what the last read kept in memory, never the CMS. A read that fails keeps the previous pages: the CMS
 // being down never empties the docs.
-import { Hono } from 'hono'
-import { Fragment, type ReactNode } from 'react'
+import { type Context, Hono } from 'hono'
+import { type ComponentType, Fragment, type ReactNode } from 'react'
 
 /** A piece of a block's text, with its marks (the CMS's format). `mention`: the id of another page. */
 export type DocSpan = { text: string; bold?: true; italic?: true; code?: true; strike?: true; link?: string; mention?: string }
@@ -240,10 +240,141 @@ export function staticSource(pages: SourcePage[], files: Record<string, { type: 
   }
 }
 
-// ── Drawing a page ─────────────────────────────────────────────────────────────────────────────────────────
+// ── What a page of the docs shows ──────────────────────────────────────────────────────────────────────────
 
-type Ctx = { base: string; files: string; slugs: Map<string, string>; anchors: Map<string, string> }
+export type DocHeading = { id: string; anchor: string; text: string; level: number }
+
+/** Everything a page of the docs can show, whatever draws it: computed here once, for every look. */
+export type DocView = {
+  docs: DocSnapshot
+  /** null: no page by this slug */
+  page: DocPage | null
+  /** where the pages are served: `${base}/<slug>` */
+  base: string
+  /** where the images are served: `${files}/<id>` */
+  files: string
+  /** the page's headings, their anchors unique in the page */
+  headings: DocHeading[]
+  /** the pages above this one, from the top */
+  breadcrumbs: DocNode[]
+  /** the pages before and after, in the order of the tree */
+  prev: DocNode | null
+  next: DocNode | null
+  /** `docsRoutes()`'s `title`: your product's name */
+  title?: string
+}
+
+const flatten = (nodes: DocNode[]): DocNode[] => nodes.flatMap((n) => [n, ...flatten(n.children)])
+
+function headingsOf(blocks: DocBlock[]): DocHeading[] {
+  const used = new Set<string>()
+  return blocks
+    .filter((b) => b.type === 'heading')
+    .map((b) => {
+      let anchor = slugify(plain(b.text))
+      for (let k = 2; used.has(anchor); k++) anchor = `${slugify(plain(b.text))}-${k}`
+      used.add(anchor)
+      return { id: b.id, anchor, text: plain(b.text), level: b.level ?? 1 }
+    })
+}
+
+/** The view of a page (`null`: not found), for a page of your own that draws the docs with `DocBody`. */
+export function docView(docs: DocSnapshot, page: DocPage | null, base: string, options: { files?: string; title?: string } = {}): DocView {
+  const all = flatten(docs.tree)
+  const i = page ? all.findIndex((n) => n.id === page.id) : -1
+  const trail = (nodes: DocNode[], path: DocNode[]): DocNode[] | null => {
+    for (const n of nodes) {
+      if (n.id === page?.id) return path
+      const found = trail(n.children, [...path, n])
+      if (found) return found
+    }
+    return null
+  }
+  return {
+    docs,
+    page,
+    base,
+    files: options.files ?? `${base}/files`,
+    headings: page ? headingsOf(page.blocks) : [],
+    breadcrumbs: (page && trail(docs.tree, [])) ?? [],
+    prev: i > 0 ? all[i - 1]! : null,
+    next: i >= 0 && i < all.length - 1 ? all[i + 1]! : null,
+    title: options.title,
+  }
+}
+
+/** The page's description (`<meta name="description">`): the beginning of its first paragraphs. */
+export function docDescription(page: DocPage, max = 160): string {
+  const text = page.blocks.filter((b) => b.type === 'paragraph').map((b) => plain(b.text)).join(' ').replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text
+}
+
+/** About 140 characters of `text` around `at`, cut between words. */
+function around(text: string, at: number): string {
+  let start = Math.max(0, at - 60)
+  let end = Math.min(text.length, at + 80)
+  if (start > 0) start = text.indexOf(' ', start) + 1 || at
+  if (end < text.length) end = text.lastIndexOf(' ', end) > at ? text.lastIndexOf(' ', end) : end
+  const middle = text.slice(start, end).replace(/\s+/g, ' ').trim()
+  return `${start > 0 ? '…' : ''}${middle}${end < text.length ? '…' : ''}`
+}
+
+export type DocHit = { slug: string; title: string; icon: string | null; excerpt: string; anchor?: string }
+
+/** A small full-text search: every word must appear; the title first, then the headings, then the text. */
+export function searchDocs(docs: DocSnapshot, query: string, limit = 8): DocHit[] {
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const hits = [...docs.pages.values()].flatMap((page) => {
+    const text = page.blocks.map((b) => plain(b.text) || b.code || (b.rows ?? []).flat().map(plain).join(' ')).join('\n')
+    const [title, body] = [fold(page.title), fold(text)]
+    const headings = headingsOf(page.blocks)
+    let score = 0
+    for (const w of words) {
+      if (!title.includes(w) && !body.includes(w)) return []
+      score += (title.includes(w) ? 10 : 0) + (headings.some((h) => fold(h.text).includes(w)) ? 4 : 0) + Math.min(body.split(w).length - 1, 5)
+    }
+    // the excerpt around the first word found in the text, under the heading it is in
+    const at = body.indexOf(words[0]!)
+    const excerpt = at < 0 ? docDescription(page, 140) : around(text, at)
+    const heading = at < 0 ? undefined : headings.filter((h) => text.indexOf(h.text) <= at).pop()
+    return [{ score, hit: { slug: page.slug, title: page.title, icon: page.icon, excerpt, anchor: heading?.anchor } }]
+  })
+  return hits.sort((a, b) => b.score - a.score).slice(0, limit).map((h) => h.hit)
+}
+
+// ── Drawing it ───────────────────────────────────────────────────────────────────────────────────────────────
+
+type Children = { children?: ReactNode }
+
+/**
+ * What draws the docs. Each has a plain default (`defaultComponents`); give yours to `docsRoutes()` or `DocBody`
+ * — all of them, as a design system does, or a few. Server components: they may be `async` (a highlighter in
+ * `Code`) and render client components.
+ */
+export type DocsComponents = {
+  /** the whole page: the tree, the page (`body`, null when not found), its headings */
+  Page: ComponentType<{ view: DocView; body: ReactNode }>
+  Heading: ComponentType<Children & { level: 2 | 3; anchor: string }>
+  Paragraph: ComponentType<Children>
+  List: ComponentType<Children & { type: 'bulleted' | 'numbered' | 'todo' }>
+  ListItem: ComponentType<Children & { checked?: boolean }>
+  Code: ComponentType<{ code: string; language?: string }>
+  InlineCode: ComponentType<Children>
+  Quote: ComponentType<Children>
+  Callout: ComponentType<Children>
+  Divider: ComponentType<{}>
+  Image: ComponentType<{ src: string; alt: string }>
+  Table: ComponentType<{ head: ReactNode[] | null; rows: ReactNode[][] }>
+  Toggle: ComponentType<Children & { summary: ReactNode }>
+  Bookmark: ComponentType<{ href: string; title: string }>
+  /** `page`: a mention of another page of the docs; otherwise a link out */
+  Link: ComponentType<Children & { href: string; page?: DocNode }>
+}
+
 type Node = { block: DocBlock; children: Node[] }
+type Ctx = { view: DocView; c: DocsComponents; anchors: Map<string, string>; nodes: Map<string, DocNode> }
 const SAFE_URL = /^(https?:|mailto:)/i
 
 function nest(blocks: DocBlock[]): Node[] {
@@ -258,133 +389,107 @@ function nest(blocks: DocBlock[]): Node[] {
   return root
 }
 
-/** Each heading's anchor, unique in the page. */
-function anchors(blocks: DocBlock[]): Map<string, string> {
-  const out = new Map<string, string>()
-  const used = new Set<string>()
-  for (const b of blocks.filter((b) => b.type === 'heading')) {
-    let anchor = slugify(plain(b.text))
-    for (let k = 2; used.has(anchor); k++) anchor = `${slugify(plain(b.text))}-${k}`
-    used.add(anchor)
-    out.set(b.id, anchor)
-  }
-  return out
-}
-
 function Spans({ text, ctx }: { text?: DocSpan[]; ctx: Ctx }) {
+  const { c } = ctx
   return (text ?? []).map((s, i) => {
     let node: ReactNode = s.text
-    if (s.code) node = <code>{node}</code>
+    if (s.code) node = <c.InlineCode>{node}</c.InlineCode>
     if (s.bold) node = <strong>{node}</strong>
     if (s.italic) node = <em>{node}</em>
     if (s.strike) node = <s>{node}</s>
-    const mentioned = s.mention && ctx.slugs.get(s.mention)
-    if (mentioned) node = <a href={`${ctx.base}/${mentioned}`}>{node}</a>
-    else if (s.link && SAFE_URL.test(s.link)) node = <a href={s.link} rel="noreferrer">{node}</a>
+    const page = s.mention ? ctx.nodes.get(s.mention) : undefined
+    if (page) node = <c.Link href={`${ctx.view.base}/${page.slug}`} page={page}>{node}</c.Link>
+    else if (s.link && SAFE_URL.test(s.link)) node = <c.Link href={s.link}>{node}</c.Link>
     return <Fragment key={i}>{node}</Fragment>
   })
 }
 
-function Blocks({ nodes, ctx, all }: { nodes: Node[]; ctx: Ctx; all: DocBlock[] }) {
+const LISTS = ['bulleted', 'numbered', 'todo'] as const
+type ListType = (typeof LISTS)[number]
+
+function Blocks({ nodes, ctx }: { nodes: Node[]; ctx: Ctx }) {
+  const { c } = ctx
   // consecutive list items of the same type share one list
   const groups: Node[][] = []
   for (const node of nodes) {
     const last = groups[groups.length - 1]
-    const list = ['bulleted', 'numbered', 'todo'].includes(node.block.type)
-    if (list && last?.[0]!.block.type === node.block.type) last.push(node)
+    if (LISTS.includes(node.block.type as ListType) && last?.[0]!.block.type === node.block.type) last.push(node)
     else groups.push([node])
   }
   return groups.map((group) => {
     const type = group[0]!.block.type
-    const items = group.map((n) => (
-      <li key={n.block.id} data-checked={type === 'todo' ? String(!!n.block.checked) : undefined}>
-        <Spans text={n.block.text} ctx={ctx} />
-        {n.children.length > 0 && <Blocks nodes={n.children} ctx={ctx} all={all} />}
-      </li>
-    ))
-    if (type === 'bulleted') return <ul key={group[0]!.block.id}>{items}</ul>
-    if (type === 'numbered') return <ol key={group[0]!.block.id}>{items}</ol>
-    if (type === 'todo') return <ul key={group[0]!.block.id} className="todo">{items}</ul>
-    return <Block key={group[0]!.block.id} node={group[0]!} ctx={ctx} all={all} />
+    if (!LISTS.includes(type as ListType)) return <Block key={group[0]!.block.id} node={group[0]!} ctx={ctx} />
+    return (
+      <c.List key={group[0]!.block.id} type={type as ListType}>
+        {group.map((n) => (
+          <c.ListItem key={n.block.id} checked={type === 'todo' ? !!n.block.checked : undefined}>
+            <Spans text={n.block.text} ctx={ctx} />
+            {n.children.length > 0 && <Blocks nodes={n.children} ctx={ctx} />}
+          </c.ListItem>
+        ))}
+      </c.List>
+    )
   })
 }
 
-function Block({ node: { block: b, children }, ctx, all }: { node: Node; ctx: Ctx; all: DocBlock[] }) {
+function Block({ node: { block: b, children }, ctx }: { node: Node; ctx: Ctx }) {
+  const { c, view } = ctx
   const text = <Spans text={b.text} ctx={ctx} />
-  const kids = children.length > 0 && <Blocks nodes={children} ctx={ctx} all={all} />
+  const kids = children.length > 0 && <Blocks nodes={children} ctx={ctx} />
   switch (b.type) {
-    case 'heading': {
-      const id = ctx.anchors.get(b.id)
-      const content = <a href={`#${id}`}>{text}</a>
+    case 'heading':
       return (
         <>
-          {(b.level ?? 1) <= 2 ? <h2 id={id}>{content}</h2> : <h3 id={id}>{content}</h3>}
+          <c.Heading level={(b.level ?? 1) <= 2 ? 2 : 3} anchor={ctx.anchors.get(b.id)!}>{text}</c.Heading>
           {kids}
         </>
       )
-    }
     case 'quote':
-      return <blockquote>{text}{kids}</blockquote>
+      return <c.Quote>{text}{kids}</c.Quote>
     case 'callout':
-      return <aside>{text}{kids}</aside>
+      return <c.Callout>{text}{kids}</c.Callout>
     case 'code':
-      return <pre><code data-language={b.language || undefined}>{b.code ?? plain(b.text)}</code></pre>
+      return <c.Code code={b.code ?? plain(b.text)} language={b.language || undefined} />
     case 'divider':
-      return <hr />
+      return <c.Divider />
     case 'image':
-      return b.fileId ? (
-        <figure>
-          <img src={`${ctx.files}/${b.fileId}`} alt={b.alt ?? ''} loading="lazy" />
-          {b.alt && <figcaption>{b.alt}</figcaption>}
-          {kids}
-        </figure>
-      ) : null
-    case 'table':
-      return (
-        <div className="table">
-          <table>
-            <tbody>
-              {(b.rows ?? []).map((row, i) => (
-                <tr key={i}>
-                  {row.map((cell, j) => (i === 0 && b.headerRow ? <th key={j}><Spans text={cell} ctx={ctx} /></th> : <td key={j}><Spans text={cell} ctx={ctx} /></td>))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )
+      return b.fileId ? <c.Image src={`${view.files}/${b.fileId}`} alt={b.alt ?? ''} /> : null
+    case 'table': {
+      const rows = (b.rows ?? []).map((row) => row.map((cell, j) => <Spans key={j} text={cell} ctx={ctx} />))
+      return b.headerRow ? <c.Table head={rows[0] ?? null} rows={rows.slice(1)} /> : <c.Table head={null} rows={rows} />
+    }
     case 'toggle':
-      return <details><summary>{text}</summary>{kids}</details>
+      return <c.Toggle summary={text}>{kids}</c.Toggle>
     case 'bookmark':
     case 'embed':
-      return b.url && SAFE_URL.test(b.url) ? <p><a href={b.url} rel="noreferrer">{b.title || b.url}</a></p> : null
+      return b.url && SAFE_URL.test(b.url) ? <c.Bookmark href={b.url} title={b.title || b.url} /> : null
     case 'table_of_contents':
       return (
-        <ul>
-          {all.filter((h) => h.type === 'heading').map((h) => <li key={h.id}><a href={`#${ctx.anchors.get(h.id)}`}>{plain(h.text)}</a></li>)}
-        </ul>
+        <c.List type="bulleted">
+          {view.headings.map((h) => (
+            <c.ListItem key={h.id}><c.Link href={`#${h.anchor}`}>{h.text}</c.Link></c.ListItem>
+          ))}
+        </c.List>
       )
     default:
-      return b.text?.length || kids ? <p>{text}{kids}</p> : null
+      return b.text?.length || kids ? <c.Paragraph>{text}{kids}</c.Paragraph> : null
   }
 }
 
-/** A page's body, for a page of your own (the docs inside your app's chrome). `base`: where its pages are served. */
-export function DocArticle({ docs, page, base, files = `${base}/files` }: { docs: DocSnapshot; page: DocPage; base: string; files?: string }) {
-  const ctx: Ctx = { base, files, slugs: docs.slugs, anchors: anchors(page.blocks) }
-  return (
-    <article className="boiler-docs-article">
-      <h1>{page.icon && <span className="icon">{page.icon} </span>}{page.title}</h1>
-      <Blocks nodes={nest(page.blocks)} ctx={ctx} all={page.blocks} />
-    </article>
-  )
+/** A page's body, its blocks drawn by `components` (the defaults where you give none). */
+export function DocBody({ view, components }: { view: DocView; components?: Partial<DocsComponents> }) {
+  if (!view.page) return null
+  const c = { ...defaultComponents, ...components }
+  const ctx: Ctx = {
+    view,
+    c,
+    anchors: new Map(view.headings.map((h) => [h.id, h.anchor])),
+    nodes: new Map(flatten(view.docs.tree).map((n) => [n.id, n])),
+  }
+  return <Blocks nodes={nest(view.page.blocks)} ctx={ctx} />
 }
 
-/** The page's description (`<meta name="description">`): the beginning of its first paragraphs. */
-export function docDescription(page: DocPage, max = 160): string {
-  const text = page.blocks.filter((b) => b.type === 'paragraph').map((b) => plain(b.text)).join(' ').replace(/\s+/g, ' ').trim()
-  return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text
-}
+// ── The defaults: plain HTML, readable as it is ───────────────────────────────────────────────────────────────
 
 function Tree({ nodes, base, current }: { nodes: DocNode[]; base: string; current?: string }) {
   return (
@@ -402,31 +507,76 @@ function Tree({ nodes, base, current }: { nodes: DocNode[]; base: string; curren
   )
 }
 
-/** The docs' pages: the tree, the page, its headings. Plain HTML, styled by `--docs-*` variables of your CSS. */
-export function DocsView({ docs, page, base }: { docs: DocSnapshot; page: DocPage | null; base: string }) {
-  const headings = page?.blocks.filter((b) => b.type === 'heading' && (b.level ?? 1) <= 2) ?? []
-  const ids = page ? anchors(page.blocks) : new Map()
+function DefaultPage({ view, body }: { view: DocView; body: ReactNode }) {
+  const { page, base, prev, next } = view
   return (
     <div className="boiler-docs">
       <style href="spunto-boiler-docs" precedence="default">{CSS}</style>
       <nav className="boiler-docs-tree" aria-label="Documentation">
-        <Tree nodes={docs.tree} base={base} current={page?.slug} />
+        <form action={`${base}/_search`} role="search">
+          <input type="search" name="q" placeholder="Search" aria-label="Search the docs" />
+        </form>
+        <Tree nodes={view.docs.tree} base={base} current={page?.slug} />
       </nav>
-      {page ? (
-        <DocArticle docs={docs} page={page} base={base} />
-      ) : (
-        <article className="boiler-docs-article">
-          <h1>Page not found</h1>
-          <p>This page doesn't exist, or no longer does.</p>
-        </article>
-      )}
-      {headings.length > 0 && (
+      <article className="boiler-docs-article">
+        {page ? (
+          <>
+            <h1>{page.icon && <span className="icon">{page.icon} </span>}{page.title}</h1>
+            {body}
+            {(prev || next) && (
+              <nav className="boiler-docs-pager" aria-label="Previous and next">
+                {prev ? <a href={`${base}/${prev.slug}`} rel="prev">← {prev.title}</a> : <span />}
+                {next && <a href={`${base}/${next.slug}`} rel="next">{next.title} →</a>}
+              </nav>
+            )}
+          </>
+        ) : (
+          <>
+            <h1>Page not found</h1>
+            <p>This page doesn't exist, or no longer does.</p>
+          </>
+        )}
+      </article>
+      {view.headings.some((h) => h.level <= 2) && (
         <nav className="boiler-docs-toc" aria-label="On this page">
-          <ul>{headings.map((h) => <li key={h.id}><a href={`#${ids.get(h.id)}`}>{plain(h.text)}</a></li>)}</ul>
+          <ul>{view.headings.filter((h) => h.level <= 2).map((h) => <li key={h.id}><a href={`#${h.anchor}`}>{h.text}</a></li>)}</ul>
         </nav>
       )}
     </div>
   )
+}
+
+export const defaultComponents: DocsComponents = {
+  Page: DefaultPage,
+  Heading: ({ level, anchor, children }) => {
+    const H = level === 2 ? 'h2' : 'h3'
+    return <H id={anchor}><a href={`#${anchor}`}>{children}</a></H>
+  },
+  Paragraph: ({ children }) => <p>{children}</p>,
+  List: ({ type, children }) => (type === 'numbered' ? <ol>{children}</ol> : <ul className={type === 'todo' ? 'todo' : undefined}>{children}</ul>),
+  ListItem: ({ checked, children }) => <li data-checked={checked === undefined ? undefined : String(checked)}>{children}</li>,
+  Code: ({ code, language }) => <pre><code data-language={language}>{code}</code></pre>,
+  InlineCode: ({ children }) => <code>{children}</code>,
+  Quote: ({ children }) => <blockquote>{children}</blockquote>,
+  Callout: ({ children }) => <aside>{children}</aside>,
+  Divider: () => <hr />,
+  Image: ({ src, alt }) => (
+    <figure>
+      <img src={src} alt={alt} loading="lazy" />
+      {alt && <figcaption>{alt}</figcaption>}
+    </figure>
+  ),
+  Table: ({ head, rows }) => (
+    <div className="table">
+      <table>
+        {head && <thead><tr>{head.map((cell, i) => <th key={i}>{cell}</th>)}</tr></thead>}
+        <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  ),
+  Toggle: ({ summary, children }) => <details><summary>{summary}</summary>{children}</details>,
+  Bookmark: ({ href, title }) => <p><a href={href} rel="noreferrer">{title}</a></p>,
+  Link: ({ href, page, children }) => (page || href.startsWith('#') ? <a href={href}>{children}</a> : <a href={href} rel="noreferrer">{children}</a>),
 }
 
 // Readable as it is, and themable: `--docs-accent`, `--docs-muted`, `--docs-border`, `--docs-code` on the page.
@@ -437,10 +587,12 @@ const CSS = `
 .boiler-docs a{color:var(--docs-accent,#2563eb)}
 .boiler-docs-tree ul,.boiler-docs-toc ul{list-style:none;margin:0;padding:0}
 .boiler-docs-tree ul ul{padding-left:1rem}
+.boiler-docs-tree input{width:100%;box-sizing:border-box;margin-bottom:1rem;padding:.4rem .6rem;border:1px solid var(--docs-border,#e5e7eb);border-radius:.4rem;font:inherit}
 .boiler-docs-tree a,.boiler-docs-toc a{display:block;padding:.2rem 0;color:inherit;text-decoration:none;opacity:.75}
 .boiler-docs-tree a[aria-current=page]{opacity:1;font-weight:600;color:var(--docs-accent,#2563eb)}
 .boiler-docs-tree a:hover,.boiler-docs-toc a:hover{opacity:1}
 .boiler-docs-toc{position:sticky;top:1.5rem;align-self:start;font-size:.875rem}
+.boiler-docs-pager{display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--docs-border,#e5e7eb)}
 .boiler-docs-article h2,.boiler-docs-article h3{scroll-margin-top:1.5rem;margin:2.2rem 0 .6rem}
 .boiler-docs-article :is(h2,h3) a{color:inherit;text-decoration:none}
 .boiler-docs-article code{font-size:.875em;background:var(--docs-code,#f3f4f6);border-radius:.25rem;padding:.1em .3em}
@@ -454,54 +606,86 @@ const CSS = `
 .boiler-docs-article .table{overflow-x:auto;border:1px solid var(--docs-border,#e5e7eb);border-radius:.6rem;margin:1.2rem 0}
 .boiler-docs-article table{border-collapse:collapse;width:100%;font-size:.9rem}
 .boiler-docs-article td,.boiler-docs-article th{text-align:left;vertical-align:top;padding:.45rem .75rem;border-top:1px solid var(--docs-border,#e5e7eb)}
-.boiler-docs-article tr:first-child>*{border-top:0}
+.boiler-docs-article thead th{border-top:0}
+.boiler-docs-article tbody:first-child tr:first-child td{border-top:0}
 .boiler-docs-article ul.todo{list-style:none;padding-left:0}
 .boiler-docs-article ul.todo li::before{content:'☐ '}
 .boiler-docs-article ul.todo li[data-checked=true]::before{content:'☑ '}
 .boiler-docs-article details{border:1px solid var(--docs-border,#e5e7eb);border-radius:.5rem;padding:.5rem .75rem;margin:.6rem 0}
 .boiler-docs-article summary{cursor:pointer;font-weight:500}
+.boiler-docs-hits{list-style:none;padding:0}
+.boiler-docs-hits li{margin:1rem 0}
+.boiler-docs-hits p{margin:.2rem 0;color:var(--docs-muted,#6b7280);font-size:.9rem}
 `
+
+// ── The routes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 export type DocsRoutesOptions = {
   /** after the page's title in `<title>`: your product's name */
   title?: string
+  /** what draws the docs: a design system's, or a few of yours over the defaults */
+  components?: Partial<DocsComponents>
 }
 
 /**
  * The docs as pages, to mount where they go: `app.route('/docs', docsRoutes(docs))`. A plain Hono; its pages
  * render in your layout (`c.render`). `/` opens the first page, `/:slug` a page (a renamed page's old slug
- * redirects to it), `/files/:id` its images.
+ * redirects to it), `/files/:id` its images, `/_search?q=` the search (JSON when asked, a page otherwise).
  */
 export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
   const app = new Hono()
+  const c = { ...defaultComponents, ...options.components }
   const suffix = options.title ? ` · ${options.title}` : ''
   // the path the sub-app is mounted at, from the request: the same routes can be mounted twice
   const baseOf = (path: string, rest: string) => path.slice(0, path.length - rest.length).replace(/\/+$/, '')
-  const unavailable = (c: any) => c.text('The documentation is not loaded yet.', 503, { 'retry-after': '10' })
+  const unavailable = (ctx: Context) => ctx.text('The documentation is not loaded yet.', 503, { 'retry-after': '10' })
+  const view = (snapshot: DocSnapshot, page: DocPage | null, base: string) => docView(snapshot, page, base, { title: options.title })
 
-  app.get('/files/:id', async (c) => {
-    const file = (await docs.current())?.files.get(c.req.param('id'))
-    if (!file) return c.notFound()
+  app.get('/files/:id', async (ctx) => {
+    const file = (await docs.current())?.files.get(ctx.req.param('id'))
+    if (!file) return ctx.notFound()
     // an attachment's id names its content: it never changes
-    return c.body(file.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': file.type, 'cache-control': 'public, max-age=31536000, immutable' })
+    return ctx.body(file.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': file.type, 'cache-control': 'public, max-age=31536000, immutable' })
   })
-  app.get('/', async (c) => {
+  app.get('/_search', async (ctx) => {
     const snapshot = await docs.current()
-    if (!snapshot) return unavailable(c)
+    if (!snapshot) return unavailable(ctx)
+    const base = baseOf(ctx.req.path, '/_search')
+    const q = ctx.req.query('q') ?? ''
+    const hits = searchDocs(snapshot, q, Number(ctx.req.query('limit')) || 8).map((h) => ({ ...h, href: `${base}/${h.slug}${h.anchor ? `#${h.anchor}` : ''}` }))
+    // a search box's fetch asks for JSON; the default page's form, without JavaScript, gets a page of results
+    if (ctx.req.header('accept')?.includes('application/json')) return ctx.json({ hits })
+    const results = (
+      <ul className="boiler-docs-hits">
+        {hits.map((h) => (
+          <li key={h.href}><a href={h.href}>{h.title}</a><p>{h.excerpt}</p></li>
+        ))}
+        {!hits.length && <li>Nothing found.</li>}
+      </ul>
+    )
+    const page: DocPage = { id: '_search', slug: '_search', title: `Search: ${q}`, icon: null, updatedAt: null, blocks: [] }
+    return ctx.render(<c.Page view={{ ...view(snapshot, null, base), page }} body={results} />, { title: `Search${suffix}` })
+  })
+  app.get('/', async (ctx) => {
+    const snapshot = await docs.current()
+    if (!snapshot) return unavailable(ctx)
     const first = snapshot.pages.keys().next().value
-    const base = baseOf(c.req.path, '')
-    return first ? c.redirect(`${base}/${first}`) : c.render(<DocsView docs={snapshot} page={null} base={base} />, { title: `Documentation${suffix}`, status: 404 })
+    const base = baseOf(ctx.req.path, '')
+    return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Documentation${suffix}`, status: 404 })
   })
-  app.get('/:slug', async (c) => {
+  app.get('/:slug', async (ctx) => {
     const snapshot = await docs.current()
-    if (!snapshot) return unavailable(c)
-    const slug = c.req.param('slug')
-    const base = baseOf(c.req.path, `/${slug}`)
+    if (!snapshot) return unavailable(ctx)
+    const slug = ctx.req.param('slug')
+    const base = baseOf(ctx.req.path, `/${slug}`)
     const page = snapshot.pages.get(slug)
-    if (page) return c.render(<DocsView docs={snapshot} page={page} base={base} />, { title: page.title + suffix, description: docDescription(page) })
+    if (page) {
+      const v = view(snapshot, page, base)
+      return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: docDescription(page) })
+    }
     const renamed = docs.renamed(slug)
-    if (renamed) return c.redirect(`${base}/${renamed}`, 301)
-    return c.render(<DocsView docs={snapshot} page={null} base={base} />, { title: `Page not found${suffix}`, status: 404 })
+    if (renamed) return ctx.redirect(`${base}/${renamed}`, 301)
+    return ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Page not found${suffix}`, status: 404 })
   })
   return app
 }

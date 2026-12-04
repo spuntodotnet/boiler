@@ -18,6 +18,16 @@ export type RenderContext = {
    * run it). The page is then rendered again, after the action.
    */
   action?: { run: () => Promise<void>; ran: boolean; error?: unknown }
+  /** where the action sent the browser: `redirect()` */
+  redirect?: string
+}
+
+/** Thrown by `redirect()` in a server action, caught by the entry. */
+export class ActionRedirect {
+  location: string
+  constructor(location: string) {
+    this.location = location
+  }
 }
 
 export const renderContext = new AsyncLocalStorage<RenderContext>()

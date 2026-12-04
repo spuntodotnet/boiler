@@ -8,6 +8,8 @@ export type RscPayload = {
   root: ReactNode
   returnValue?: { ok: boolean; data: unknown }
   formState?: ReactFormState
+  /** an action called `redirect()`: the browser goes there instead of rendering `root` */
+  redirect?: string
 }
 
 export async function renderPage(root: ReactNode, status?: number): Promise<Response> {
@@ -55,4 +57,12 @@ export async function renderPage(root: ReactNode, status?: number): Promise<Resp
     status: html.status ?? status,
     headers: { 'content-type': 'text/html;charset=utf-8' },
   })
+}
+
+/** The answer to an action called from JavaScript that redirected: no page, the browser navigates. */
+export function renderRedirect(location: string): Response {
+  const context = renderContext.getStore()
+  const payload: RscPayload = { root: null, redirect: location, returnValue: context?.returnValue }
+  const stream = renderToReadableStream<RscPayload>(payload, { temporaryReferences: context?.temporaryReferences })
+  return new Response(stream, { headers: { 'content-type': 'text/x-component;charset=utf-8' } })
 }

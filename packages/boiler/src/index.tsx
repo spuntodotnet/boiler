@@ -1,7 +1,7 @@
 // @spunto/boiler: a Hono app whose pages are React Server Components.
 import { type Context, type Env, Hono } from 'hono'
 import type { ComponentType, ReactNode } from 'react'
-import { actionContext, renderContext } from './runtime/context.js'
+import { ActionRedirect, actionContext, renderContext } from './runtime/context.js'
 import { renderPage } from './runtime/render.js'
 
 export type PageProps = {
@@ -46,6 +46,17 @@ export function getContext<E extends Env = any>(): Context<E> {
   const c = actionContext.getStore()
   if (!c) throw new Error('getContext() is for server actions: a page reads its context from its route (`c`)')
   return c as Context<E>
+}
+
+/**
+ * In a server action: sends the browser to `location` once the action is done
+ * (after a delete, to the list; after a create, to the new item). A form posted
+ * without JavaScript gets a `303 See Other`; a call from JavaScript navigates
+ * there, like `navigate()`. Throws: the code after it doesn't run.
+ */
+export function redirect(location: string): never {
+  if (!actionContext.getStore()) throw new Error('redirect() is for server actions: a route returns c.redirect()')
+  throw new ActionRedirect(location)
 }
 
 /** The page's SEO tags, to put in a layout's `<head>`. */
@@ -95,7 +106,9 @@ export function createApp<E extends Env = Env>(options: AppOptions<E> = {}) {
         } catch (error) {
           action.error = error
         }
-        return new Response(null, { status: 204 })
+        // c.body, not a bare Response: it carries what the action set on the
+        // context (setCookie(getContext(), …)), which the entry passes on
+        return c.body(null, 204)
       }
       const { status, ...meta } = props ?? {}
       return renderPage(

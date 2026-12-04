@@ -78,6 +78,31 @@ export async function rename(form: FormData) {
 
 It needs Node's `AsyncLocalStorage` (any Node server; not StackBlitz's).
 
+What the action sets on the context's response travels with the answer: a cookie set with
+`setCookie(getContext(), …)` (a sign-in, a preference) reaches the browser, with or without JavaScript.
+
+## Going somewhere else
+
+After a delete, the item's page no longer exists; after a create, the new item has a page of its own. `redirect()`
+sends the browser there once the action is done:
+
+```ts
+'use server'
+
+import { getContext, redirect } from '@spunto/boiler'
+
+export async function remove(form: FormData) {
+  const user = getContext<AppEnv>().var.user!
+  await projects.remove(user.id, String(form.get('id')))
+  redirect('/projects')
+}
+```
+
+Called from JavaScript, the browser navigates there like `navigate()` — no document load, client state kept where the
+tree stays — and the action's page isn't rendered again. A form posted without JavaScript gets a `303 See Other`: post,
+then get, so a reload doesn't post twice. `redirect()` throws: the code after it doesn't run. Cookies the action set
+go with the redirect too.
+
 ## From another site
 
 A browser sends an `Origin` with every `POST`: an action whose `Origin` isn't the page's own host (`x-forwarded-host` behind a proxy) is refused with **403**, whatever cookies it carries — a form on another site can't call your actions. An action that throws answers **500** without JavaScript; from JavaScript, the error reaches the caller.

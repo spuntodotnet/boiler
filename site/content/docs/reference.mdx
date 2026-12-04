@@ -30,6 +30,10 @@ Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
 
 `getContext<Env>()` → the request's Hono `Context`, **inside a server action**: what your middlewares set (`getContext<Env>().var.user`), a cookie, a header. Throws elsewhere — a page reads `c` from its route. See [Server actions](/docs/server-actions#the-session).
 
+### `redirect(location)`
+
+In a server action: sends the browser to `location` once the action is done — a client-side navigation when called from JavaScript, a `303 See Other` for a form posted without it ([Server actions](/docs/server-actions#going-somewhere-else)). Throws; outside an action, an error.
+
 ### `Meta`
 
 `<Meta title description />` — the SEO tags, for a layout's `<head>`.

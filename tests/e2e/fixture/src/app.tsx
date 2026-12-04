@@ -4,8 +4,8 @@
 // session a middleware set (/notes, /private).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
 import { getCookie } from 'hono/cookie'
-import { failNote, writeNote } from './actions'
-import { notes } from './notes'
+import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
+import { left, notes } from './notes'
 import { ClientBoom, Counter, GoButton, Indicator, RefreshButton } from './client'
 import { Heavy } from './heavy'
 
@@ -105,11 +105,18 @@ function Notes() {
       <p id="notes">
         {notes.count} by {notes.by}
       </p>
+      <p id="left">{left.count}</p>
       <form action={writeNote}>
         <button id="write">Write</button>
       </form>
       <form action={failNote}>
         <button id="fail">Fail</button>
+      </form>
+      <form action={rememberNote}>
+        <button id="remember">Remember</button>
+      </form>
+      <form action={writeAndLeave}>
+        <button id="leave">Write and leave</button>
       </form>
     </>
   )

@@ -35,11 +35,13 @@ npm run typecheck           # the packages, the type tests, the template, the ex
 bash packages/create-boiler/test/scaffold.sh   # after the build: a new app from the packed packages, served
 npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example
 npm run test:traces         # a production server's stack traces name the source line, each error logged once
+npm run test:start          # boiler start on SIGTERM: requests under way finish, idle keep-alives closed, SHUTDOWN_TIMEOUT
 ```
 
 Nothing about rendering, navigation or actions is proven without a browser: a behaviour of the runtime gets a spec in
-`tests/e2e` (the fixture app, `tests/e2e/fixture`, has slow pages, anchors, a JSON route and client components in its
-layout; `npx playwright install chromium` once), JavaScript on and off. CI runs them on every PR.
+`tests/e2e` (the fixture app, `tests/e2e/fixture`, built to `build/` by `vite build --outDir build`, has slow and
+streamed pages, anchors, a JSON route and client components in its layout; `npx playwright install chromium` once),
+JavaScript on and off. CI runs them on every PR.
 
 ## Run it (Spunto worker)
 

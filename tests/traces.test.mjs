@@ -20,7 +20,7 @@ const lineOf = (file, text) => {
 }
 
 before(async () => {
-  server = spawn(process.execPath, [bin, 'start'], { cwd: fixture, env: { ...process.env, PORT: String(port) } })
+  server = spawn(process.execPath, [bin, 'start', 'build'], { cwd: fixture, env: { ...process.env, PORT: String(port) } })
   server.stdout.on('data', (d) => (output += d))
   server.stderr.on('data', (d) => (output += d))
   for (let i = 0; i < 50 && !output.includes('http://'); i++) await new Promise((r) => setTimeout(r, 100))

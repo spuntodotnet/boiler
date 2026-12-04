@@ -53,6 +53,12 @@ async function main() {
       else window.scrollTo(0, 0)
     }, [payload])
 
+    // Boiler: the page is hydrated (its first effects run after hydration):
+    // `<html data-hydrated>`, for CSS that tells inert buttons from live ones
+    React.useEffect(() => {
+      document.documentElement.setAttribute('data-hydrated', '')
+    }, [])
+
     // re-fetch/render on client side navigation
     React.useEffect(() => {
       return listenNavigation((scroll) => fetchRscPayload({ scroll, navigation: true }))

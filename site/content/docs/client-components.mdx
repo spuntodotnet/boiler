@@ -36,6 +36,39 @@ export async function Article({ slug }: { slug: string }) {
 
 React DOM (about 77 kB gzipped) and the code of the client components the page uses — each client component module is its own chunk (with the code it shares with others in shared chunks), so a page doesn't load another page's components. To group some of them, pass `clientChunks` to `boiler()` ([Reference](/docs/reference)). Server components, their imports, your data layer, your markdown or syntax highlighting libraries: none of it. Check it with `vite build`: the client bundle is in `dist/client/assets`.
 
+## Before hydration
+
+The HTML arrives first, then the browser's JavaScript: until React has hydrated a client component, it is drawn but its handlers aren't attached — a click on its button does nothing. On a fast connection that lasts a few hundred milliseconds; on a slow phone, longer. Neither React nor Boiler hides it; three ways to deal with it, simplest first:
+
+- **A form with a server action** needs no JavaScript: posted before hydration, it works ([Server actions](/docs/server-actions)). Prefer it for what writes.
+- **`useHydrated()`** (from `@spunto/boiler/navigation`) is `false` on the server and while React hydrates the component, `true` from then on — at once in a component mounted later, on a client-side navigation. A button that only works with JavaScript can say so:
+
+```tsx
+'use client'
+
+import { useHydrated } from '@spunto/boiler/navigation'
+
+export function CopyButton(props: { text: string }) {
+  const hydrated = useHydrated()
+  return (
+    <button disabled={!hydrated} onClick={() => navigator.clipboard.writeText(props.text)}>
+      Copy
+    </button>
+  )
+}
+```
+
+- **`<html data-hydrated>`**, set by Boiler once the page is hydrated, for CSS alone — every button of the page in one rule, no component to change:
+
+```css
+html:not([data-hydrated]) button[data-needs-js] {
+  opacity: 0.5;
+  cursor: progress;
+}
+```
+
+`useHydrated()` follows each component (a part of the page still waiting for its data hydrates later); `data-hydrated` is the page's shell. Without JavaScript neither ever turns: a disabled button stays disabled, which is better than one that does nothing. It is a `useSyncExternalStore` of a few lines, the pattern other React frameworks use too: it costs the components that call it one more render in the browser, right after hydration.
+
 ## Calling your API
 
 From a client component, call your own API with Hono's typed client — see [API routes](/docs/api#a-typed-client). Or use a [server action](/docs/server-actions).

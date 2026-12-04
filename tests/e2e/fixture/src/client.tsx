@@ -1,6 +1,6 @@
 'use client'
 
-import { navigate, refresh, useNavigation } from '@spunto/boiler/navigation'
+import { navigate, refresh, useHydrated, useNavigation } from '@spunto/boiler/navigation'
 import { useState } from 'react'
 
 export function Indicator() {
@@ -41,6 +41,17 @@ export function RefreshButton() {
   return (
     <button id="refresh" onClick={() => refresh().then(() => setDone((n) => n + 1))}>
       refreshed {done}
+    </button>
+  )
+}
+
+/** Disabled until hydrated: its click does something only then. */
+export function HydratedButton() {
+  const hydrated = useHydrated()
+  const [clicked, setClicked] = useState(false)
+  return (
+    <button id="hydrated" disabled={!hydrated} onClick={() => setClicked(true)}>
+      {clicked ? 'clicked' : hydrated ? 'ready' : 'loading'}
     </button>
   )
 }

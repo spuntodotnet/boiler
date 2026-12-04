@@ -1,12 +1,13 @@
-// The app the e2e tests drive: fast and slow pages, a long page with an
+// The app the e2e tests drive: fast and slow pages, a streamed one, a long page with an
 // anchor, a JSON route, a page that refreshes itself, client components in the
 // layout, one used by a single page (/heavy), and server actions that read the
 // session a middleware set (/notes, /private).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
+import { Suspense } from 'react'
 import { getCookie } from 'hono/cookie'
 import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
-import { ClientBoom, Counter, GoButton, Indicator, RefreshButton } from './client'
+import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, RefreshButton } from './client'
 import { Heavy } from './heavy'
 
 function Layout(props: LayoutProps) {
@@ -59,6 +60,24 @@ async function Slow() {
   return <h1>Page Slow</h1>
 }
 app.get('/slow', (c) => c.render(<Slow />, { title: 'Slow' }))
+
+// The shell first, the slow part when it is ready: compressed, still streamed.
+async function Later() {
+  await sleep(1500)
+  return <p id="later">Later</p>
+}
+app.get('/streamed', (c) =>
+  c.render(
+    <>
+      <h1>Page Streamed</h1>
+      <HydratedButton />
+      <Suspense fallback={<p id="fallback">Loading</p>}>
+        <Later />
+      </Suspense>
+    </>,
+    { title: 'Streamed' },
+  ),
+)
 
 // Counts its renders on the server; `?slow` takes 1.5 s.
 let renders = 0

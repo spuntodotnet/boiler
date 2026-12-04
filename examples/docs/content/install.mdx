@@ -1,0 +1,19 @@
+---
+title: Install
+description: Add the export to an app's Vite config.
+order: 2
+---
+
+Add `export` to the plugin's options:
+
+```ts
+boiler({ export: true })
+```
+
+## Build
+
+`vite build` writes `dist/static`, next to the build that `boiler start` serves.
+
+## Deploy
+
+Upload `dist/static` to any static host.

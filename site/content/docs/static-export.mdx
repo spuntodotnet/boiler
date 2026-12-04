@@ -1,0 +1,88 @@
+---
+title: Static export
+description: vite build writes the app as files — HTML and RSC payloads — for any static host.
+section: Production
+order: 31
+---
+
+A site whose pages don't change between two deploys — documentation, a product site, a blog — needs no server. With `export`, `vite build` also writes **`dist/static`**: every page as an HTML file with its RSC payload next to it, the app's other GET routes (`robots.txt`, a sitemap, a JSON for a search) and the browser's files. Any static host serves it: Cloudflare Pages, Netlify, GitHub Pages, S3, an nginx.
+
+```ts
+// vite.config.ts
+import boiler from '@spunto/boiler/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({ plugins: [boiler({ export: true })] })
+```
+
+```sh
+npm run build   # vite build: dist/client, dist/rsc, dist/ssr — and dist/static
+```
+
+The pages are the same as with `boiler start`, rendered once, at build time, by the server build: your routes, your layout, `c.render`, async server components reading files or a CMS. Client components hydrate, and **links still navigate without reloading the document**: the browser fetches the next page's payload, a file, and React swaps it in, keeping client state — as on a server. The build serves with `boiler start` as before: an app can be both.
+
+## Which paths
+
+The export starts from what the app declares, then follows its links:
+
+1. **Every GET route without a parameter**: `/`, `/pricing`, `/robots.txt`, `/search.json`.
+2. **The links of each page it renders** (`<a href>` to the same origin), so `/docs/:slug` is exported for every page the sidebar links to. `crawl: false` turns that off.
+3. **`paths`**, for the pages no link reaches: a list, or a function (async if it must) that returns one.
+
+```ts
+import { readdirSync } from 'node:fs'
+
+boiler({
+  export: {
+    // one page per MDX file, linked to or not
+    paths: () => readdirSync('content/docs').map((file) => `/docs/${file.replace(/\.mdx$/, '')}`),
+  },
+})
+```
+
+A dynamic route of which no page was exported — `/articles/:slug`, but nothing lists or links to an article — fails the build: on a static host its pages would be 404s.
+
+## The files
+
+| A path | answered by | is written as |
+|---|---|---|
+| `/` | a page (`c.render`) | `index.html` and its payload, `index.rsc.txt` |
+| `/docs/api` | a page | `docs/api.html` and `docs/api.rsc.txt` |
+| `/docs/` | a page | `docs/index.html` and `docs/index.rsc.txt` |
+| `/sitemap.xml`, `/search.json` | anything else (`c.json`, `c.text`, `c.body`) | the file itself, at its path |
+| a path no route serves | your `app.notFound` page | `404.html` |
+
+A page keeps the address your routes give it: `/docs/api` is `docs/api.html`, which hosts serve at `/docs/api` (Cloudflare Pages, Netlify, GitHub Pages and `serve` do it by themselves; Vercel with `cleanUrls`; nginx with `try_files $uri $uri.html $uri/index.html =404`). The files of `public/` and the client's scripts and CSS are copied as they are — without the `.br` and `.gz` written for `boiler start`: a static host compresses by itself. A path that is a file of `public/` is copied, not rendered, as `boiler start` serves it before the app.
+
+`.rsc.txt`, not `.rsc`: hosts serve it as `text/plain`, and compress it (an article's payload of the example app: 2.5 kB, 1.0 kB in gzip — [Compression](/docs/deployment#compression)); the browser reads it the same.
+
+## Navigation on a static host
+
+The exported HTML tells the browser it is static. On a click, instead of asking for `/docs/api?__rsc` — which only a server answers — it fetches `/docs/api.rsc.txt`. The rest is [Navigation](/docs/navigation) as on a server: the page stays until the next one is ready, `useNavigation()` and `data-navigating` say it, a newer click wins, back and forward fetch the page they go to, `useLocation()` follows.
+
+A link to a page the export doesn't have finds no payload there: the browser loads the address, and the host answers with `404.html`. The query isn't part of a file: `/search?q=rsc` fetches `/search.rsc.txt`, and the query is for client components to read (`useSearchParams()`).
+
+## What needs a server
+
+The export renders each page once, without a request from a visitor. What can't work like that stops the build, with every problem listed at once, and no `dist/static` is left behind — rather than a site that breaks once deployed:
+
+| | |
+|---|---|
+| **a server action** (`'use server'`) | nothing would run it: post to an API served elsewhere, or keep the app on a server |
+| **a route other than GET** (`app.post`, a form posted to a Hono route) | a static host only answers GET |
+| **a response that sets a cookie** | a file has no `set-cookie` |
+| **a redirect** (`c.redirect`) | a file can't redirect: link to the page itself, or configure the host |
+| **a dynamic route with no page exported** | list its paths, or link to them |
+| **a link to a page that answers 404** | a broken link: fix it, or name another server's paths in `boiler({ reload })` |
+| **two paths for one file** (`/api/items` and `/api/items/1`) | a file and a folder can't share a name: give the first an extension |
+
+What the export can't see: a page that **reads** a cookie, a header or the query renders them as they were at build time — absent. Such a page belongs on a server.
+
+## Limits
+
+- **Built once**: a page shows the data of the build. Rebuild to update it (a CMS's webhook, a scheduled CI job).
+- **At the root of a domain**: the files refer to `/assets/…`; a site under a path (`user.github.io/project/`) isn't supported.
+- **The not-found page** is rendered at a path no app has (`/__boiler/not-found`): a client component that shows `useLocation()` there shows that path before hydration, then the visitor's.
+- **`c.req.url`** says `http://localhost`: write absolute addresses (a sitemap's, an `og:url`) from a constant of your own.
+
+The example [`examples/docs`](https://github.com/spuntodotnet/boiler/tree/main/examples/docs) is a documentation site in MDX — a sidebar, a search on an exported JSON, a sitemap, a 404 — exported this way; its tests serve `dist/static` with a plain file server.

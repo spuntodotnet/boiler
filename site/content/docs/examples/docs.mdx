@@ -1,0 +1,20 @@
+---
+title: Docs
+description: A documentation site in MDX, exported to static files — a sidebar, a search on an exported JSON, a sitemap, a 404, no server.
+section: Examples
+order: 8
+---
+
+**Docs** is a documentation site: its pages are MDX files, compiled at build time; a sidebar marks the page on screen, a search box reads an index exported as JSON, and `robots.txt` and `sitemap.xml` are routes of the app. `vite build` exports it to `dist/static` ([Static export](/docs/static-export)): any static host serves it, and links between pages still navigate without reloading the document.
+
+<Example name="docs" />
+
+| | |
+|---|---|
+| `vite.config.ts` | MDX, and `boiler({ export })`: the paths of the pages, one per MDX file |
+| `content/*.mdx` | the pages, with their frontmatter (title, description, order) |
+| `src/app.tsx` | the routes: the home, `/docs/:slug`, `/search.json`, `robots.txt`, `sitemap.xml`, the 404 |
+| `src/docs.ts` | the pages, `import.meta.glob` of the MDX, and the search's index |
+| `src/Sidebar.tsx`, `src/Search.tsx` | the two client components: the current page with `useLocation()`, the search in the browser |
+
+To see the export as a host serves it: `npm run build`, then any static file server on `dist/static` (`npx serve dist/static`). `npm run dev` and `npm start` serve the same app from a server.

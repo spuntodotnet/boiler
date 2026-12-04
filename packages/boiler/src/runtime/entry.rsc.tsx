@@ -12,9 +12,15 @@ import { ActionRedirect, type RenderContext, renderContext } from './context.js'
 import { renderRedirect } from './render.js'
 import { asGet, isFormAction, parseRenderRequest, sameOrigin } from './request.js'
 
-async function fetch(request: Request, env?: unknown, executionCtx?: unknown): Promise<Response> {
+async function fetch(request: Request, env?: unknown, executionCtx?: unknown, prerendering = false): Promise<Response> {
   const { isRsc, actionId, request: req, url } = parseRenderRequest(request)
-  const context: RenderContext = { isRsc, nojs: url.searchParams.has('__nojs'), signal: request.signal, url: url.pathname + url.search }
+  const context: RenderContext = {
+    isRsc,
+    nojs: url.searchParams.has('__nojs'),
+    static: prerendering,
+    signal: request.signal,
+    url: url.pathname + url.search,
+  }
   const page = () => renderContext.run(context, () => app.fetch(asGet(req, url), env, executionCtx as any))
 
   if (actionId) {
@@ -97,8 +103,14 @@ async function fetch(request: Request, env?: unknown, executionCtx?: unknown): P
   return withCookies(await page())
 }
 
-// `assets`: the URL prefix of the client build's fingerprinted files (`build.assetsDir`).
-export default { fetch, assets: __BOILER_ASSETS__ }
+// `assets`: the URL prefix of the client build's fingerprinted files (`build.assetsDir`). `routes` and `prerender`
+// are for the static export (export.ts): what the app declares, and a page rendered for a static host.
+export default {
+  fetch,
+  assets: __BOILER_ASSETS__,
+  routes: app.routes,
+  prerender: (request: Request) => fetch(request, undefined, undefined, true),
+}
 
 if (import.meta.hot) {
   import.meta.hot.accept()

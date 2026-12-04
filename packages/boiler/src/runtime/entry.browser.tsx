@@ -10,7 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
-import { navigationEnded, navigationStarted, reloads, setRefresher, snapshot } from './navigation-store.js'
+import { locationChanged, navigationEnded, navigationStarted, pageOf, reloads, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
 import { navigate } from '../navigation.js'
 
@@ -154,10 +154,17 @@ async function main() {
 // query is a navigation: a #hash alone is left to the browser (it scrolls).
 function listenNavigation(onNavigation: (scroll: boolean) => void) {
   const key = () => window.location.pathname + window.location.search
-  let current = key()
+  // Boiler: the address the page on screen was fetched for. A shallow entry
+  // (`navigate(href, { shallow: true })`) says it in its state: back/forward
+  // to it fetches nothing if that page is on screen.
+  let current = pageOf(window.history.state) ?? key()
+  setPageOnScreen(current)
   const navigate = (scroll: boolean) => {
-    if (key() === current) return
-    current = key()
+    const page = pageOf(window.history.state) ?? key()
+    locationChanged()
+    if (page === current) return
+    current = page
+    setPageOnScreen(page)
     onNavigation(scroll)
   }
 

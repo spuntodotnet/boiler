@@ -18,7 +18,7 @@ A `Hono` app with `c.render`. Generic like `Hono`: `createApp<{ Bindings: …; V
 
 ### `c.render(page, props?)`
 
-Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
+Renders `page` (a React node) in the layout. Returns `Promise<Response>`, with the headers and cookies the route set on `c` before it.
 
 | Prop | |
 |---|---|

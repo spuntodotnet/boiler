@@ -23,6 +23,16 @@ Its props:
 
 Route parameters, query, headers: read them from the context, then pass what the page needs as props.
 
+What the route sets on the context before rendering goes with the page — on a first visit and on a navigation's RSC
+payload alike:
+
+```tsx
+app.get('/projects/:id', (c) => {
+  setCookie(c, 'last-project', c.req.param('id'), { path: '/' }) // the next visit to /app opens it
+  return c.render(<Project id={c.req.param('id')} />)
+})
+```
+
 ```tsx
 app.get('/articles/:slug', async (c) => {
   const article = await articles.get(c.req.param('slug'))

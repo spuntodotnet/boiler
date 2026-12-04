@@ -20,6 +20,8 @@ export async function renderHTML(
     onError?: (error: unknown) => void
     // Boiler: the page's address, for useLocation() in client components
     url?: string
+    // Boiler: a page of a static export, which tells the browser to fetch the next pages' payloads as files
+    static?: boolean
   },
 ): Promise<{ stream: ReadableStream<Uint8Array>; status?: number }> {
   // duplicate one RSC stream into two.
@@ -37,7 +39,8 @@ export async function renderHTML(
   }
 
   // render html (traditional SSR)
-  const bootstrapScriptContent = `import(${JSON.stringify(getClientEntryUrl())})`
+  const bootstrapScriptContent =
+    (options.static ? 'self.__BOILER_STATIC=1;' : '') + `import(${JSON.stringify(getClientEntryUrl())})`
   let htmlStream: ReadableStream<Uint8Array>
   let status: number | undefined
   try {

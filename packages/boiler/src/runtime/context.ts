@@ -5,6 +5,8 @@ import type { ReactFormState } from 'react-dom/client'
 export type RenderContext = {
   isRsc: boolean
   nojs: boolean
+  /** rendered by a static export: the browser asks for its next pages as files */
+  static?: boolean
   formState?: ReactFormState
   returnValue?: { ok: boolean; data: unknown }
   temporaryReferences?: unknown

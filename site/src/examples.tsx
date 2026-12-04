@@ -30,6 +30,7 @@ export const examples: Record<string, { title: string; file: string }> = {
   dashboard: { title: 'Dashboard', file: 'src/pages/DashboardPage.tsx' },
   kanban: { title: 'Kanban', file: 'src/pages/BoardPage.tsx' },
   carnet: { title: 'Carnet', file: 'src/app.tsx' },
+  docs: { title: 'Docs', file: 'vite.config.ts' },
 }
 
 const links = (name: string, file = examples[name]!.file) => {

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// The builds of the fixture and of the examples, served by `boiler start`
+// The builds of the fixture and of the examples, served by `boiler start`, and the static export of examples/docs
 // (`npm run build` first). The fixture is built to `build/` (`vite build --outDir build`).
 const start = (dir: string, port: number, outDir = '') => ({
   command: `node ${new URL('../../packages/boiler/dist/bin/boiler.js', import.meta.url).pathname} start ${outDir}`,
@@ -22,5 +22,13 @@ export default defineConfig({
     start('../../examples/store/', 4312),
     start('../../examples/dashboard/', 4313),
     start('../../examples/kanban/', 4314),
+    // the static export of examples/docs (`vite build` writes dist/static), served as plain files
+    {
+      command: `node static-server.mjs ../../examples/docs/dist/static`,
+      cwd: new URL('.', import.meta.url).pathname,
+      env: { PORT: '4315' },
+      url: 'http://127.0.0.1:4315/',
+      reuseExistingServer: false,
+    },
   ],
 })

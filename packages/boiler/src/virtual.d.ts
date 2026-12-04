@@ -1,6 +1,8 @@
 declare module 'virtual:spunto-boiler/app' {
   const app: {
     fetch(request: Request, env?: unknown, executionCtx?: any): Response | Promise<Response>
+    /** Hono's `app.routes` */
+    routes?: { method: string; path: string }[]
   }
   export default app
 }

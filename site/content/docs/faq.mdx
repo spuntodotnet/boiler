@@ -15,14 +15,13 @@ Every page is server-rendered HTML with its title and description, and the respo
 
 ### Is it production-ready?
 
-It is 0.x and small: read it before you rely on it (under a thousand lines). It stands on `@vitejs/plugin-rsc` — itself 0.x, maintained by the Vite team — and on React 19's RSC packages. This site runs on it.
+It is 0.x and small: read it before you rely on it (about 2,000 lines, comments included). It stands on `@vitejs/plugin-rsc` — itself 0.x, maintained by the Vite team — and on React 19's RSC packages. This site runs on it.
 
 ### What's missing?
 
 - **Nested layouts**: one layout per app; compose further inside your pages.
-- **A cache**: pages render on every request. Put a cache in front, or cache in your services.
+- **A cache**: pages render on every request. Put a cache in front, or cache in your services — or, for a site that changes only when you deploy it, a [static export](/docs/static-export).
 - **Runtimes other than Node**: `boiler start` is a Node server. The server build is a `fetch` handler, so Cloudflare Workers or Bun are within reach — not done yet.
-- **Static export**.
 - **Prefetching and a client cache** for navigation: every navigation asks the server.
 - **Redirects and errors per page**: use Hono's (`c.redirect`, `app.onError`).
 

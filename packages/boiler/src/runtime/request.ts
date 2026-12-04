@@ -27,6 +27,12 @@ export function createRscRenderRequest(
   })
 }
 
+// A static export (`boiler({ export })`) writes a page as files: `/docs/api` as `docs/api.html`, its payload next to
+// it as `docs/api.rsc.txt` (`.txt`: hosts serve it as text, and compress it); `/` and `/docs/` as `index.html` and
+// `index.rsc.txt` of their folder. The query isn't part of it: a file is the same for every query.
+export const staticPage = (pathname: string) => pathname.replace(/\/$/, '/index')
+export const staticPayload = (pathname: string) => `${staticPage(pathname)}.rsc.txt`
+
 export function parseRenderRequest(request: Request): RenderRequest {
   const url = new URL(request.url)
   if (!url.searchParams.has(RSC_PARAM)) return { isRsc: false, request, url }

@@ -11,8 +11,11 @@ import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
 import { locationChanged, navigationEnded, navigationStarted, pageOf, reloads, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
-import { createRscRenderRequest } from './request.js'
+import { createRscRenderRequest, staticPayload } from './request.js'
 import { navigate } from '../navigation.js'
+
+// Boiler: a page of a static export (`boiler({ export })`) fetches the next pages' payloads as files
+const isStatic = '__BOILER_STATIC' in globalThis
 
 async function main() {
   // stash `setPayload` function to trigger re-rendering
@@ -80,10 +83,12 @@ async function main() {
     const controller = (waiting = new AbortController())
     if (options.navigation) navigationStarted(window.location.href)
     try {
-      const response = await fetch(createRscRenderRequest(window.location.href), { signal: controller.signal })
+      const request = isStatic ? staticPayload(window.location.pathname) : createRscRenderRequest(window.location.href)
+      const response = await fetch(request, { signal: controller.signal })
       // not a page of the app (a file, JSON, an HTML page served by a route of
-      // its own): let the browser load it
-      if (!response.headers.get('content-type')?.startsWith('text/x-component')) {
+      // its own): let the browser load it. On a static host, a page without a
+      // payload (a 404): the browser gets the host's answer, 404.html.
+      if (isStatic ? !response.ok : !response.headers.get('content-type')?.startsWith('text/x-component')) {
         window.location.reload()
         return
       }

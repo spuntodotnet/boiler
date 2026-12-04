@@ -70,6 +70,7 @@ Zod 4, re-exported.
 | `app` | the module whose default export is the app, `src/app.tsx` |
 | `allowedHosts` | hosts the dev and preview servers accept besides localhost, `['.spunto.net']`; `true` for any |
 | `serverSourcemaps` | source maps for the server builds, applied by `boiler start`: production stack traces name your files and lines; `true` |
+| `clientChunks` | `(meta: { id, normalizedId, serverChunk }) => string \| undefined` — the browser chunk of each client component module (`@vitejs/plugin-rsc`'s option); one chunk per module by default, so a page loads only the client components it uses |
 
 ## `@spunto/boiler/navigation`
 

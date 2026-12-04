@@ -26,6 +26,16 @@ test('redirect() in a server action: from JavaScript, a navigation, without a do
   await expect(page.locator('h1')).toHaveText('Notes')
 })
 
+test('redirect() in a server action, called from code: the call resolves to undefined', async ({ page }) => {
+  await page.goto(`${base}/notes`)
+  await expect(page.locator('#indicator')).toHaveText('idle')
+  await page.click('#leave-js')
+  await expect(page).toHaveURL(`${base}/b`)
+  await expect(page.locator('h1')).toHaveText('Page B')
+  // the action threw (redirect() never returns): the caller gets no value, whatever the action's type says
+  await expect.poll(() => page.evaluate(() => (window as { leaveCall?: { settled: boolean; value?: unknown } }).leaveCall)).toEqual({ settled: true })
+})
+
 test('redirect() in a server action: a plain form gets a 303, then the page', async ({ page, request }) => {
   await page.goto(`${base}/notes?__nojs`)
   const before = Number(await page.locator('#left').textContent())

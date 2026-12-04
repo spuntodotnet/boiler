@@ -56,6 +56,22 @@ export function HydratedButton() {
   )
 }
 
+/** Calls an action that redirects, from JavaScript: notes what the call resolved to (`window.leaveCall`). */
+export function LeaveButton(props: { leave: () => Promise<void> }) {
+  return (
+    <button
+      id="leave-js"
+      onClick={() => {
+        const w = window as { leaveCall?: { settled: boolean; value?: unknown } }
+        w.leaveCall = { settled: false }
+        props.leave().then((value) => (w.leaveCall = { settled: true, value }))
+      }}
+    >
+      Write and leave (JS)
+    </button>
+  )
+}
+
 /** A panel whose state is in the address, read only here: opened and closed without fetching the page again. */
 export function Panel() {
   const params = useSearchParams()

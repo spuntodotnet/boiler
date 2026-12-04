@@ -17,6 +17,13 @@ export type BoilerOptions = {
    * not the bundle's. On by default; they never reach the browser.
    */
   serverSourcemaps?: boolean
+  /**
+   * How client components are grouped into the browser's chunks
+   * (`@vitejs/plugin-rsc`'s `clientChunks`): a chunk per client component
+   * module by default, so that a page loads the client components it uses and
+   * no others. Return the same name for modules that should share a chunk.
+   */
+  clientChunks?: (meta: { id: string; normalizedId: string; serverChunk: string }) => string | undefined
 }
 
 const APP_ID = 'virtual:spunto-boiler/app'
@@ -32,6 +39,10 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
         ssr: runtime('entry.ssr.js'),
         client: runtime('entry.browser.js'),
       },
+      // plugin-rsc groups client components by the server chunk that imports
+      // them; an app's routes all live in one server chunk, so every page
+      // would load every client component of the app.
+      clientChunks: options.clientChunks ?? ((meta) => meta.normalizedId),
     }),
     react(),
     {

@@ -1,7 +1,9 @@
 // The app the e2e tests drive: fast and slow pages, a long page with an
-// anchor, a JSON route, and client components in the layout.
+// anchor, a JSON route, client components in the layout, and one used by a
+// single page (/heavy).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
 import { ClientBoom, Counter, GoButton, Indicator } from './client'
+import { Heavy } from './heavy'
 
 function Layout(props: LayoutProps) {
   return (
@@ -30,6 +32,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 app.get('/healthz', (c) => c.text('ok'))
 app.get('/a', (c) => c.render(<h1>Page A</h1>, { title: 'A' }))
 app.get('/b', (c) => c.render(<h1>Page B</h1>, { title: 'B' }))
+app.get('/heavy', (c) =>
+  c.render(
+    <>
+      <h1>Page Heavy</h1>
+      <Heavy />
+    </>,
+    { title: 'Heavy' },
+  ),
+)
 
 async function Slow() {
   await sleep(1500)

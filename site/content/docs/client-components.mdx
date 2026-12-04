@@ -34,7 +34,7 @@ export async function Article({ slug }: { slug: string }) {
 
 ## What the browser receives
 
-React DOM (about 77 kB gzipped) and the code of the client components the page uses. Server components, their imports, your data layer, your markdown or syntax highlighting libraries: none of it. Check it with `vite build`: the client bundle is in `dist/client/assets`.
+React DOM (about 77 kB gzipped) and the code of the client components the page uses — each client component module is its own chunk (with the code it shares with others in shared chunks), so a page doesn't load another page's components. To group some of them, pass `clientChunks` to `boiler()` ([Reference](/docs/reference)). Server components, their imports, your data layer, your markdown or syntax highlighting libraries: none of it. Check it with `vite build`: the client bundle is in `dist/client/assets`.
 
 ## Calling your API
 

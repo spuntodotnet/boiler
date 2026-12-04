@@ -12,6 +12,7 @@ import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
 import { navigationEnded, navigationStarted, reloads, setRefresher, snapshot } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
+import { navigate } from '../navigation.js'
 
 async function main() {
   // stash `setPayload` function to trigger re-rendering
@@ -110,7 +111,9 @@ async function main() {
     const payload = await createFromFetch<RscPayload>(fetch(renderRequest), {
       temporaryReferences,
     })
-    setPayload(payload)
+    // Boiler: an action that called `redirect()` sends no page: go there
+    if (payload.redirect !== undefined) navigate(payload.redirect)
+    else setPayload(payload)
     const { ok, data } = payload.returnValue!
     if (!ok) throw data
     return data

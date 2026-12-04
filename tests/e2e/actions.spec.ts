@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test'
 
 const base = 'http://127.0.0.1:4310'
 
+// One after the other: the first writes notes, the second checks that a refused action didn't.
+test.describe.configure({ mode: 'serial' })
+
 test('a server action reads the session its middleware set, with or without JavaScript', async ({ page, context }) => {
   await context.addCookies([{ name: 'user', value: 'ada', url: base }])
   await page.goto(`${base}/notes`)

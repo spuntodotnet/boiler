@@ -8,7 +8,8 @@ import {
   loadServerAction,
 } from '@vitejs/plugin-rsc/rsc/server'
 import app from 'virtual:spunto-boiler/app'
-import { type RenderContext, renderContext } from './context.js'
+import { ActionRedirect, type RenderContext, renderContext } from './context.js'
+import { renderRedirect } from './render.js'
 import { asGet, isFormAction, parseRenderRequest, sameOrigin } from './request.js'
 
 async function fetch(request: Request, env?: unknown, executionCtx?: unknown): Promise<Response> {
@@ -30,6 +31,11 @@ async function fetch(request: Request, env?: unknown, executionCtx?: unknown): P
         try {
           context.returnValue = { ok: true, data: await action.apply(null, args) }
         } catch (e) {
+          if (e instanceof ActionRedirect) {
+            context.redirect = e.location
+            context.returnValue = { ok: true, data: undefined }
+            return
+          }
           context.returnValue = { ok: false, data: e }
           context.status = 500
         }
@@ -42,7 +48,12 @@ async function fetch(request: Request, env?: unknown, executionCtx?: unknown): P
       run: async () => {
         const formData = await req.formData()
         const action = await decodeAction(formData)
-        context.formState = await decodeFormState(await action(), formData)
+        try {
+          context.formState = await decodeFormState(await action(), formData)
+        } catch (e) {
+          if (!(e instanceof ActionRedirect)) throw e
+          context.redirect = e.location
+        }
       },
     }
   } else {
@@ -67,9 +78,23 @@ async function fetch(request: Request, env?: unknown, executionCtx?: unknown): P
     console.error(context.action.error)
     return new Response('Internal Server Error: server action failed', { status: 500 })
   }
+  // What the action set on its response (a cookie: a sign-in, a preference)
+  // goes with the answer.
+  const cookies = first.headers.getSetCookie()
+  const withCookies = (res: Response) => {
+    for (const cookie of cookies) res.headers.append('set-cookie', cookie)
+    return res
+  }
+  // `redirect()`: a form posted without JavaScript gets a 303 (post, then
+  // get: a reload doesn't post again); a call from JavaScript, a payload that
+  // tells the browser to navigate there.
+  if (context.redirect !== undefined) {
+    if (!actionId) return withCookies(new Response(null, { status: 303, headers: { location: context.redirect } }))
+    return withCookies(renderContext.run(context, () => renderRedirect(context.redirect!)))
+  }
   // Then the page itself, after the action and with its result.
   context.action = undefined
-  return page()
+  return withCookies(await page())
 }
 
 // `assets`: the URL prefix of the client build's fingerprinted files (`build.assetsDir`).

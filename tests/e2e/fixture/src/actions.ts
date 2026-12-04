@@ -1,8 +1,9 @@
 'use server'
 
-import { getContext } from '@spunto/boiler'
+import { getContext, redirect } from '@spunto/boiler'
+import { setCookie } from 'hono/cookie'
 import type { FixtureEnv } from './app'
-import { notes } from './notes'
+import { left, notes } from './notes'
 
 // Posted from /notes (signed in) or /private (redirects visitors): the request's
 // context — its middleware's user — is there, and the action only runs if the
@@ -14,4 +15,15 @@ export async function writeNote() {
 
 export async function failNote(): Promise<void> {
   throw new Error('boom: in a server action')
+}
+
+/** Sets a cookie on the response, as a sign-in or a preference would. */
+export async function rememberNote() {
+  setCookie(getContext(), 'remembered', String(++left.count), { path: '/' })
+}
+
+/** Counts, then sends the browser to /b (post, then get). */
+export async function writeAndLeave() {
+  left.count++
+  redirect('/b')
 }

@@ -87,7 +87,7 @@ Goes to `href` like a click on a link. `replace: true` replaces the current hist
 
 ### `loadBuild(options?)`
 
-`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
+`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD; those under `build.assetsDir` cached for a year, `immutable`), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
 
 ## `boiler start`
 

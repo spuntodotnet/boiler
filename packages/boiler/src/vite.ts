@@ -36,12 +36,16 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
     react(),
     {
       name: 'spunto-boiler',
-      config() {
+      config(user) {
         // The framework is source code to Vite: neither pre-bundled, nor left
         // as an external dependency of the server build.
         const resolve = { noExternal: ['@spunto/boiler'] }
         const build = { sourcemap: options.serverSourcemaps ?? true }
+        // Where the client build puts its fingerprinted files: the server build
+        // tells `loadBuild()`, which serves them with a year-long cache.
+        const assets = `/${(user.build?.assetsDir ?? 'assets').replace(/^\/+|\/+$/g, '')}/`
         return {
+          define: { __BOILER_ASSETS__: JSON.stringify(assets) },
           server: { allowedHosts },
           preview: { allowedHosts },
           optimizeDeps: { exclude: ['@spunto/boiler'] },

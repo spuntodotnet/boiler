@@ -105,6 +105,7 @@ app.get('/long', (c) =>
   ),
 )
 app.get('/data.json', (c) => c.json({ ok: true }))
+app.get('/big.json', (c) => c.json({ items: Array.from({ length: 200 }, (_, i) => ({ id: i, name: `item ${i}` })) }))
 // Another server's page (`boiler({ reload: ['/elsewhere'] })` in vite.config.ts).
 app.get('/elsewhere/*', (c) => c.html('<!doctype html><h1>Elsewhere</h1>'))
 

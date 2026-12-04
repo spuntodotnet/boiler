@@ -70,6 +70,7 @@ Zod 4, re-exported.
 | `app` | the module whose default export is the app, `src/app.tsx` |
 | `allowedHosts` | hosts the dev and preview servers accept besides localhost, `['.spunto.net']`; `true` for any |
 | `serverSourcemaps` | source maps for the server builds, applied by `boiler start`: production stack traces name your files and lines; `true` |
+| `clientChunks` | `(meta: { id, normalizedId, serverChunk }) => string \| undefined` — the browser chunk of each client component module (`@vitejs/plugin-rsc`'s option); one chunk per module by default, so a page loads only the client components it uses |
 
 ## `@spunto/boiler/navigation`
 
@@ -91,7 +92,7 @@ Renders the current page again on the server and reconciles it, keeping client s
 
 ### `loadBuild(options?)`
 
-`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
+`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD; those under `build.assetsDir` cached for a year, `immutable`), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
 
 ## `boiler start`
 

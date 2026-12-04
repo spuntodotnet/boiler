@@ -46,7 +46,8 @@ async function fetch(request: Request, env?: unknown, executionCtx?: unknown): P
   return renderContext.run(context, () => app.fetch(target, env, executionCtx as any))
 }
 
-export default { fetch }
+// `assets`: the URL prefix of the client build's fingerprinted files (`build.assetsDir`).
+export default { fetch, assets: __BOILER_ASSETS__ }
 
 if (import.meta.hot) {
   import.meta.hot.accept()

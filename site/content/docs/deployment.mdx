@@ -12,7 +12,7 @@ npm run build   # vite build: dist/client (the browser's files), dist/rsc and di
 npm start       # boiler start
 ```
 
-`boiler start` serves `dist/client` as static files and hands every other request to your app. It runs React in production mode (set `NODE_ENV` yourself only if you know why). Environment:
+`boiler start` serves `dist/client` as static files and hands every other request to your app. The fingerprinted files of the build (under `build.assetsDir`, `/assets/` by default) are sent with `cache-control: public, max-age=31536000, immutable` — their name changes with their content; the files of `public/` get no long cache. It runs React in production mode (set `NODE_ENV` yourself only if you know why). Environment:
 
 | | |
 |---|---|

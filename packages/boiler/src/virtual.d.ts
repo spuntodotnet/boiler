@@ -4,3 +4,6 @@ declare module 'virtual:spunto-boiler/app' {
   }
   export default app
 }
+
+/** The URL prefix of the client build's fingerprinted files (`/assets/`), set by the Vite plugin. */
+declare const __BOILER_ASSETS__: string

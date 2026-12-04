@@ -1,6 +1,6 @@
 // @spunto/boiler/navigation: for client components ('use client').
 import { useSyncExternalStore } from 'react'
-import { type NavigationState, reloads, serverSnapshot, snapshot, subscribe } from './runtime/navigation-store.js'
+import { type NavigationState, refreshPage, reloads, serverSnapshot, snapshot, subscribe } from './runtime/navigation-store.js'
 
 export type { NavigationState }
 
@@ -26,4 +26,15 @@ export function navigate(href: string, options: { replace?: boolean } = {}) {
   }
   if (options.replace) window.history.replaceState(null, '', url)
   else window.history.pushState(null, '', url)
+}
+
+/**
+ * Renders the current page again on the server and reconciles it, keeping
+ * client state: after a write through your API, or to keep a page up to date.
+ * Like a navigation, a newer one wins: a click elsewhere drops a refresh still
+ * on its way, and a refresh while a navigation is under way does nothing (the
+ * next page is fresh). Resolves once the page is handed to React.
+ */
+export function refresh(): Promise<void> {
+  return refreshPage()
 }

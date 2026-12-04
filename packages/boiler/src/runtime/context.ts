@@ -11,6 +11,16 @@ export type RenderContext = {
   status?: number
   /** aborted when the client goes away: the render stops */
   signal?: AbortSignal
+  /**
+   * A server action posted to this page, waiting for the page's route: it runs
+   * when the route calls `c.render`, after the app's middlewares (its session),
+   * and only if the route renders (one that redirects or answers 401 doesn't
+   * run it). The page is then rendered again, after the action.
+   */
+  action?: { run: () => Promise<void>; ran: boolean; error?: unknown }
 }
 
 export const renderContext = new AsyncLocalStorage<RenderContext>()
+
+// The Hono context of the request, while its server action runs: `getContext()`.
+export const actionContext = new AsyncLocalStorage<unknown>()

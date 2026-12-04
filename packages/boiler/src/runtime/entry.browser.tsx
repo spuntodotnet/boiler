@@ -10,7 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
-import { navigationEnded, navigationStarted, reloads } from './navigation-store.js'
+import { navigationEnded, navigationStarted, reloads, setRefresher, snapshot } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
 
 async function main() {
@@ -65,7 +65,9 @@ async function main() {
   // shows in useNavigation() and data-navigating until the page is on screen
   // (not HMR). `scroll`: after a link or pushState, show the top of the new
   // page (or its #hash); on back/forward and on HMR, leave the scroll as is.
-  async function fetchRscPayload(options: { scroll?: boolean; navigation?: boolean } = {}) {
+  // `refresh`: a network or server failure rejects, rather than reloading the
+  // page (a page that refreshes itself every few seconds shouldn't on a blip)
+  async function fetchRscPayload(options: { scroll?: boolean; navigation?: boolean; refresh?: boolean } = {}) {
     const id = ++latest
     waiting?.abort()
     const controller = (waiting = new AbortController())
@@ -86,11 +88,16 @@ async function main() {
       setPayload(payload)
     } catch (error) {
       if (controller.signal.aborted) return
+      if (options.refresh) throw error
       // the network or the server failed: the browser shows it best
       console.error(error)
       window.location.reload()
     }
   }
+
+  // Boiler: `refresh()` fetches the page again like a navigation that stays
+  // in place (newer navigations win), and leaves one under way alone
+  setRefresher(() => (snapshot().pending ? Promise.resolve() : fetchRscPayload({ refresh: true })))
 
   // register a handler which will be internally called by React
   // on server function request after hydration.

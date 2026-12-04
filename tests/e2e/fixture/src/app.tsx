@@ -1,8 +1,12 @@
 // The app the e2e tests drive: fast and slow pages, a long page with an
-// anchor, a JSON route, client components in the layout, and one used by a
-// single page (/heavy).
+// anchor, a JSON route, a page that refreshes itself, client components in the
+// layout, one used by a single page (/heavy), and server actions that read the
+// session a middleware set (/notes, /private).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
-import { ClientBoom, Counter, GoButton, Indicator } from './client'
+import { getCookie } from 'hono/cookie'
+import { failNote, writeNote } from './actions'
+import { notes } from './notes'
+import { ClientBoom, Counter, GoButton, Indicator, RefreshButton } from './client'
 import { Heavy } from './heavy'
 
 function Layout(props: LayoutProps) {
@@ -27,7 +31,14 @@ function Layout(props: LayoutProps) {
   )
 }
 
-const app = createApp({ layout: Layout })
+export type FixtureEnv = { Variables: { user?: string } }
+
+const app = createApp<FixtureEnv>({ layout: Layout })
+// The session: a cookie, read by a middleware, as an app's auth would.
+app.use(async (c, next) => {
+  c.set('user', getCookie(c, 'user'))
+  await next()
+})
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 app.get('/healthz', (c) => c.text('ok'))
@@ -48,6 +59,20 @@ async function Slow() {
   return <h1>Page Slow</h1>
 }
 app.get('/slow', (c) => c.render(<Slow />, { title: 'Slow' }))
+
+// Counts its renders on the server; `?slow` takes 1.5 s.
+let renders = 0
+async function Fresh(props: { slow: boolean }) {
+  if (props.slow) await sleep(1500)
+  return (
+    <>
+      <h1>Page Fresh</h1>
+      <p id="renders">{++renders}</p>
+      <RefreshButton />
+    </>
+  )
+}
+app.get('/fresh', (c) => c.render(<Fresh slow={c.req.query('slow') !== undefined} />, { title: 'Fresh' }))
 
 app.get('/long', (c) =>
   c.render(
@@ -72,5 +97,25 @@ app.get('/boom-route', () => {
   throw new Error('boom: in a route handler')
 })
 app.get('/boom-client', (c) => c.render(<ClientBoom />, { title: 'Client boom' }))
+
+function Notes() {
+  return (
+    <>
+      <h1>Notes</h1>
+      <p id="notes">
+        {notes.count} by {notes.by}
+      </p>
+      <form action={writeNote}>
+        <button id="write">Write</button>
+      </form>
+      <form action={failNote}>
+        <button id="fail">Fail</button>
+      </form>
+    </>
+  )
+}
+app.get('/notes', (c) => c.render(<Notes />, { title: 'Notes' }))
+// Visitors are sent away: an action posted here by one of them doesn't run.
+app.get('/private', (c) => (c.var.user ? c.render(<Notes />, { title: 'Private' }) : c.redirect('/a')))
 
 export default app

@@ -1,6 +1,7 @@
 // @spunto/boiler: a Hono app whose pages are React Server Components.
 import { type Context, type Env, Hono } from 'hono'
 import type { ComponentType, ReactNode } from 'react'
+import { actionContext, renderContext } from './runtime/context.js'
 import { renderPage } from './runtime/render.js'
 
 export type PageProps = {
@@ -33,6 +34,18 @@ declare module 'hono' {
   interface ContextRenderer {
     (page: ReactNode, props?: PageProps): Promise<Response>
   }
+}
+
+/**
+ * The request's Hono context, inside a server action: what your middlewares
+ * set (`getContext<Env>().var.user`), a cookie, a header. An action runs when
+ * the route of the page it was posted to renders, after your middlewares.
+ * Throws outside an action.
+ */
+export function getContext<E extends Env = any>(): Context<E> {
+  const c = actionContext.getStore()
+  if (!c) throw new Error('getContext() is for server actions: a page reads its context from its route (`c`)')
+  return c as Context<E>
 }
 
 /** The page's SEO tags, to put in a layout's `<head>`. */
@@ -70,7 +83,20 @@ export function createApp<E extends Env = Env>(options: AppOptions<E> = {}) {
   const Layout: ComponentType<LayoutProps<E>> = options.layout ?? defaultLayout(options.lang ?? 'en')
   const app = new Hono<E>()
   app.use(async (c, next) => {
-    c.setRenderer((page, props) => {
+    c.setRenderer(async (page, props) => {
+      // A server action posted to this page runs here, where the route decided
+      // to render it, with the request's context; the entry renders the page
+      // again afterwards (runtime/entry.rsc.tsx).
+      const action = renderContext.getStore()?.action
+      if (action && !action.ran) {
+        action.ran = true
+        try {
+          await actionContext.run(c, action.run)
+        } catch (error) {
+          action.error = error
+        }
+        return new Response(null, { status: 204 })
+      }
       const { status, ...meta } = props ?? {}
       return renderPage(
         <Layout {...meta} c={c}>

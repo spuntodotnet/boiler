@@ -66,6 +66,28 @@ navigate('/search?q=boiler', { replace: true }) // replaces the history entry
 
 `navigate(href)` goes like a click on a link (another origin: a normal page load). `history.pushState` and `replaceState` from any code — a router library, your own — navigate the same way.
 
+## Reading the page again
+
+`refresh()` renders the current page again on the server and reconciles it, like a navigation that stays in place:
+client state is kept, the scroll too. Call it after a write through your [API](/docs/api) — the page then shows what
+the server now holds — or every few seconds, for a page that keeps itself up to date.
+
+```tsx
+'use client'
+
+import { refresh } from '@spunto/boiler/navigation'
+
+async function resolve(id: string) {
+  await fetch(`/api/comments/${id}/resolve`, { method: 'POST' })
+  await refresh() // resolves once the new page is handed to React
+}
+```
+
+A newer navigation wins: a click elsewhere drops a refresh still on its way, and a refresh while a navigation is under
+way does nothing (the next page will be fresh). It isn't a navigation: `useNavigation()` stays idle. If the network or
+the server fails, the promise rejects instead of reloading the page. (A [server action](/docs/server-actions) also
+renders the page again, after it runs.)
+
 ## When the browser takes over
 
 - **`data-reload`** on a link: a full page load, when you want one.
@@ -75,4 +97,4 @@ navigate('/search?q=boiler', { replace: true }) // replaces the history entry
 
 ## Not (yet) there
 
-No prefetching and no client cache: every navigation asks the server, back and forward included. The whole page — layout included — is rendered for each navigation; nested layouts that the server skips are on the [roadmap](/docs/faq#whats-missing).
+No prefetching and no client cache: every navigation asks the server, back and forward included (and `refresh()` too). The whole page — layout included — is rendered for each navigation; nested layouts that the server skips are on the [roadmap](/docs/faq#whats-missing).

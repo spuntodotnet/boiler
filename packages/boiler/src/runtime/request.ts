@@ -50,3 +50,17 @@ export function asGet(request: Request, url: URL) {
   headers.delete('content-length')
   return new Request(url, { method: 'GET', headers })
 }
+
+// A server action's request comes from a page of this site: its `Origin` (sent
+// by browsers with every POST) names the host it was sent to — behind a proxy,
+// `x-forwarded-host`. No `Origin` (not a browser): nothing to compare.
+export function sameOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+  if (!origin) return true
+  const host = request.headers.get('x-forwarded-host')?.split(',')[0]!.trim() || request.headers.get('host') || new URL(request.url).host
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}

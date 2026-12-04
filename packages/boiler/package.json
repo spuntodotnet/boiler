@@ -1,6 +1,6 @@
 {
   "name": "@spunto/boiler",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "A Hono app whose pages are React Server Components, built by Vite. Zod-validated API, OpenAPI generated, server actions.",
   "type": "module",
   "license": "MIT",

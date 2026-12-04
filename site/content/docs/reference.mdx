@@ -83,9 +83,15 @@ For client components ([Navigation](/docs/navigation)).
 
 Goes to `href` like a click on a link. `replace: true` replaces the current history entry. Another origin: a normal page load.
 
+## `@spunto/boiler/server`
+
+### `loadBuild(options?)`
+
+`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
+
 ## `boiler start`
 
-Serves `dist/` (after `vite build`): the static files of `dist/client`, then the app. `PORT` (3000), `HOST` (0.0.0.0). Applies the server builds' source maps to stack traces.
+Serves `dist/` (after `vite build`): `loadBuild()` under `@hono/node-server`. `PORT` (3000), `HOST` (0.0.0.0).
 
 ## `npm create @spunto/boiler`
 

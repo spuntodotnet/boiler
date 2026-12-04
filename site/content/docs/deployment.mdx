@@ -34,6 +34,25 @@ Error: boom: a real rendering error
 
 Keep `dist/rsc/*.map` and `dist/ssr/*.map` in your image (copying `dist` does). Running the build with plain `node` rather than `boiler start`? Add `--enable-source-maps`.
 
+## In a server of your own
+
+The build is a `fetch` handler: an existing server — a Hono app with its API, webhooks and a SPA — can serve some of its paths with Boiler pages, in the same process and the same image. `loadBuild()` does what `boiler start` does (React in production mode, source maps, the files of `dist/client`) and hands you the handler:
+
+```ts
+import { loadBuild } from '@spunto/boiler/server'
+
+const site = await loadBuild({ dist: 'site/dist' }) // a Boiler app in site/, built by `vite build`
+
+// its pages, their RSC payloads (`?__rsc`) and its files; the rest stays with your app
+app.on(['GET', 'HEAD'], ['/', '/pricing', '/_site/*'], (c) =>
+  site.fetch(c.req.raw, { user: c.get('user') }), // reaches the Boiler app as c.env
+)
+```
+
+What your server knows — a session, a setting read from its database — goes in `env`: the Boiler app reads it as `c.env` (type it with `createApp<{ Bindings: … }>()`), no request back to your API.
+
+Give the build an `assetsDir` of its own (`build: { assetsDir: '_site' }` in its `vite.config.ts`) so that its files don't meet your app's `/assets/`. Links from a Boiler page to a page of your app are fetched as an RSC payload first, then loaded for real when the answer isn't one: mark them `data-reload` to skip that request.
+
 ## Docker
 
 ```dockerfile

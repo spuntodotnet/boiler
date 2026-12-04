@@ -22,8 +22,9 @@ order: 40
 ```
 browser ──▶ boiler start ──▶ dist/client file?  ──yes──▶ the file
                          └─▶ the rsc entry
-                               1. a server action? run it (see below)
+                               1. a server action? from this origin? (see below)
                                2. your Hono app: middlewares, route, c.render(<Page/>)
+                                    (an action runs here, then 2. again)
                                3. c.render: <Layout>{page}</Layout> ─▶ RSC payload
                                     ├─ ?__rsc  ─▶ the payload as is (navigation)
                                     └─ else    ─▶ ssr: HTML, with the payload inlined
@@ -36,7 +37,7 @@ On navigation, the browser fetches the same URL with `?__rsc` and gets only the 
 
 ## Server actions
 
-An action call — from JavaScript (`x-rsc-action` header) or a form posted without it (`$ACTION_` fields) — is handled by the entry **before** your app: the action runs, then the entry passes your app a `GET` of the same URL, and the result travels with the page's new payload. One round trip, and your routes never see an action's `POST`.
+An action call — from JavaScript (`x-rsc-action` header) or a form posted without it (`$ACTION_` fields) — is checked by the entry (its `Origin` must be the page's host, or 403), then passed to your app as a `GET` of the same URL, the action waiting in the request's `AsyncLocalStorage`. Your middlewares run; when the route calls `c.render`, the renderer runs the action — with the request's context, `getContext()` — instead of rendering, and the entry passes your app the `GET` again: the page renders after the action, and the result travels with its payload. One round trip; your routes never see an action's `POST`, and a route that doesn't render (a redirect, a 401) doesn't run it.
 
 ## `c.render`
 
@@ -51,7 +52,7 @@ An action call — from JavaScript (`x-rsc-action` header) or a form posted with
 | | |
 |---|---|
 | `vite.ts` | the plugin: plugin-rsc and plugin-react, the three entries, your app as a virtual module |
-| `runtime/entry.rsc.tsx` | the server entry: actions, then your app |
+| `runtime/entry.rsc.tsx` | the server entry: an action's origin, then your app (twice for an action) |
 | `runtime/render.tsx` | `c.render`: the payload, then SSR |
 | `runtime/entry.ssr.tsx`, `entry.browser.tsx` | SSR and hydration, navigation, action calls (from plugin-rsc's starter) |
 | `navigation.ts`, `runtime/navigation-store.ts` | `useNavigation()`, `navigate()`, `data-navigating` |

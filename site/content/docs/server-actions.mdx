@@ -55,7 +55,32 @@ Before hydration — or with JavaScript off — the form is a real HTML form: it
 
 ## How it fits with your routes
 
-Your routes don't declare anything for actions. Boiler runs the action **before** your app sees the request, then hands your app a `GET` of the same URL: the page renders after the action, with its effects, in a single round trip. The same applies when an action is called from JavaScript.
+Your routes don't declare anything for actions. An action posted to a page goes through your app as **that page's `GET`**: your middlewares run (the session, a locale), then the page's route; when the route calls `c.render`, Boiler runs the action — and then renders the page again, after the action, with its effects and its result. One round trip, with or without JavaScript.
+
+So the route decides: one that redirects a visitor, or answers 401, before rendering **doesn't run the action**. A page your users can't see is a page whose actions they can't call. (The route's own code runs twice for an action — once to reach `c.render`, once for the page after it: keep its reads in server components, or cheap.)
+
+## The session
+
+Inside an action, `getContext()` is the request's Hono context, as the route had it:
+
+```ts
+'use server'
+
+import { getContext } from '@spunto/boiler'
+import type { AppEnv } from './app' // { Variables: { user?: User } }
+
+export async function rename(form: FormData) {
+  const user = getContext<AppEnv>().var.user // set by your auth middleware
+  if (!user) throw new Error('signed out')
+  await projects.rename(user.id, String(form.get('name')))
+}
+```
+
+It needs Node's `AsyncLocalStorage` (any Node server; not StackBlitz's).
+
+## From another site
+
+A browser sends an `Origin` with every `POST`: an action whose `Origin` isn't the page's own host (`x-forwarded-host` behind a proxy) is refused with **403**, whatever cookies it carries — a form on another site can't call your actions. An action that throws answers **500** without JavaScript; from JavaScript, the error reaches the caller.
 
 ## Actions or API?
 

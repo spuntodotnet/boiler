@@ -32,7 +32,7 @@ What `boiler start` sends is compressed, brotli or gzip as the browser's `accept
 - **the build's files**: `vite build` writes a `.br` and a `.gz` next to each JavaScript, CSS, SVG, JSON, HTML or text file of `dist/client` over 1 kB, at the highest levels, once; they are sent as they are.
 - **pages, RSC payloads, your API's JSON**: compressed on the fly, **as they stream**. A page whose Suspense boundaries fill in later still sends its shell first: what is compressed is flushed whenever the stream pauses. Brotli at quality 5 (with a small window) costs about what gzip does, for an output 6 to 12 % smaller.
 
-Not compressed: under 1 kB, images and fonts (already compressed), `text/event-stream`, a response that already has a `content-encoding` or says `cache-control: no-transform`. Every compressible response says `vary: accept-encoding`, for caches in between.
+Not compressed: under 1 kB, images and fonts (already compressed), `text/event-stream`, a response that already has a `content-encoding` or says `cache-control: no-transform`. Under 1 kB holds for a body that doesn't say its length too (Hono's `c.json`, `c.text`): what of it comes without waiting is read first, and one that ends there goes as it is, with its `content-length`. Every response compressed, or large enough to be, says `vary: accept-encoding`, for caches in between.
 
 On the example app (`examples/carnet`) and this site, bytes on the wire:
 

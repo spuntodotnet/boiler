@@ -4,7 +4,7 @@
 // session a middleware set (/notes, /private).
 import { createApp, type LayoutProps, Meta } from '@spunto/boiler'
 import { Suspense } from 'react'
-import { getCookie } from 'hono/cookie'
+import { getCookie, setCookie } from 'hono/cookie'
 import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
 import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, Panel, RefreshButton } from './client'
@@ -119,6 +119,13 @@ app.get('/panel', (c) =>
     { title: 'Panel' },
   ),
 )
+app.get('/big.json', (c) => c.json({ items: Array.from({ length: 200 }, (_, i) => ({ id: i, name: `item ${i}` })) }))
+// A route that sets a cookie and a header before it renders: a last visit, a preference.
+app.get('/visited', (c) => {
+  setCookie(c, 'visited', 'yes', { path: '/' })
+  c.header('x-route', 'visited')
+  return c.render(<h1>Page Visited</h1>, { title: 'Visited' })
+})
 // Another server's page (`boiler({ reload: ['/elsewhere'] })` in vite.config.ts).
 app.get('/elsewhere/*', (c) => c.html('<!doctype html><h1>Elsewhere</h1>'))
 

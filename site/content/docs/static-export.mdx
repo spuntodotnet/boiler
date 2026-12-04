@@ -26,7 +26,7 @@ The pages are the same as with `boiler start`, rendered once, at build time, by 
 The export starts from what the app declares, then follows its links:
 
 1. **Every GET route without a parameter**: `/`, `/pricing`, `/robots.txt`, `/search.json`.
-2. **The links of each page it renders** (`<a href>` to the same origin), so `/docs/:slug` is exported for every page the sidebar links to. `crawl: false` turns that off.
+2. **What each page it renders points to on the site**: its links (`<a href>`), what its head links to (`<link href>`: a canonical, an alternate, an icon) and the site's addresses in its `<meta>` (an `og:image`). So `/docs/:slug` is exported for every page the sidebar links to, and `/og/:slug.png` for every page that names its image. `crawl: false` turns that off.
 3. **`paths`**, for the pages no link reaches: a list, or a function (async if it must) that returns one.
 
 ```ts
@@ -41,6 +41,21 @@ boiler({
 ```
 
 A dynamic route of which no page was exported — `/articles/:slug`, but nothing lists or links to an article — fails the build: on a static host its pages would be 404s.
+
+## The site's address
+
+`origin` is where the site will be served. Every path is rendered as a request to it: `c.req.url` says `https://docs.example.com/docs/api`, as it would on a server, so a sitemap, a canonical or an `og:image` — which must be absolute — come from the request rather than from a constant. And a page's absolute links to that address are the site's own: followed, and checked, like relative ones.
+
+```ts
+boiler({ export: { origin: 'https://docs.example.com' } })
+
+app.get('/sitemap.xml', (c) => {
+  const site = new URL(c.req.url).origin // https://docs.example.com in the export, the server's own with boiler start
+  // …
+})
+```
+
+Without it, the export asks at `http://localhost`, and an absolute link to the site is another site's.
 
 ## The files
 
@@ -87,6 +102,6 @@ A site of content often needs no JavaScript on most pages: render them with `c.r
 - **Built once**: a page shows the data of the build. Rebuild to update it (a CMS's webhook, a scheduled CI job).
 - **At the root of a domain**: the files refer to `/assets/…`; a site under a path (`user.github.io/project/`) isn't supported.
 - **The not-found page** is rendered at a path no app has (`/__boiler/not-found`): a client component that shows `useLocation()` there shows that path before hydration, then the visitor's.
-- **`c.req.url`** says `http://localhost`: write absolute addresses (a sitemap's, an `og:url`) from a constant of your own.
+- **`c.req.url`** says `http://localhost` unless you give the export the site's [`origin`](#the-sites-address).
 
 The example [`examples/docs`](https://github.com/spuntodotnet/boiler/tree/main/examples/docs) is a documentation site in MDX — a sidebar, a search on an exported JSON, a sitemap, a 404 — exported this way; its tests serve `dist/static` with a plain file server.

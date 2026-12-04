@@ -106,6 +106,39 @@ describe('static export', () => {
     expect(existsSync(path.join(dist, 'static'))).toBe(false)
   })
 
+  it("renders at the site's address, and exports what its pages point to there", async () => {
+    const dist = fakeBuild([{ method: 'GET', path: '/' }, { method: 'GET', path: '/og/:page' }, { method: 'GET', path: '/llms/:page' }], {
+      '/': html(
+        // what the head points to: an Open Graph image (absolute, as it must be), an alternate; elsewhere: not followed
+        '<link rel="stylesheet" href="/assets/index-abc.js"><link rel="alternate" href="/llms/home.md">' +
+          '<meta property="og:image" content="https://docs.example.com/og/home.png"><meta name="description" content="og/not-a-path">' +
+          '<meta property="og:url" content="https://elsewhere.com/og/x.png"><a href="https://docs.example.com/">self</a>',
+      ),
+      '/og/home.png': [200, 'image/png', 'png'],
+      '/llms/home.md': [200, 'text/markdown', '# Home'],
+    })
+    // the server entry sees the address the page was asked at
+    const requested: string[] = []
+    const index = path.join(dist, 'rsc', 'index.js')
+    writeFileSync(index, readFileSync(index, 'utf8').replace('prerender(request) {', 'prerender(request) {\n    globalThis.requested.push(request.url)'))
+    Object.assign(globalThis, { requested })
+    const { pages } = await run(dist, { origin: 'https://docs.example.com/ignored/path' })
+    expect(pages).toBe(3)
+    expect(requested).toContain('https://docs.example.com/')
+    expect(requested.every((url) => url.startsWith('https://docs.example.com/'))).toBe(true)
+    const out = path.join(dist, 'static')
+    expect(readFileSync(path.join(out, 'og/home.png'), 'utf8')).toBe('png')
+    expect(readFileSync(path.join(out, 'llms/home.md'), 'utf8')).toBe('# Home')
+  })
+
+  it('fails on an og:image of the site that answers 404, like a broken link', async () => {
+    const dist = fakeBuild([{ method: 'GET', path: '/' }], {
+      '/': html('<meta property="og:image" content="https://docs.example.com/og/missing.png">'),
+    })
+    const error = await run(dist, { origin: 'https://docs.example.com' }).catch((e: Error) => e)
+    expect((error as Error).message).toContain('/og/missing.png (a link of /): answers 404')
+  })
+
   it('writes no payload for an HTML page of its own (not c.render)', async () => {
     const dist = fakeBuild([{ method: 'GET', path: '/api/docs' }], { '/api/docs': html('<iframe></iframe>') })
     await run(dist)
@@ -125,6 +158,16 @@ describe('static names', () => {
       '/docs/b',
       '/c',
     ])
+  })
+
+  it("reads what a page's head points to on its own site", () => {
+    const head =
+      '<link rel="canonical" href="https://site.dev/docs/a"><link rel="icon" href="/favicon.svg">' +
+      '<link rel="preconnect" href="https://fonts.gstatic.com"><meta property="og:image" content="https://site.dev/og/a.png">' +
+      '<meta name="twitter:image" content="https://cdn.site.dev/a.png"><meta name="description" content="docs/b">'
+    expect(links(head, '/docs/a', 'https://site.dev')).toEqual(['/docs/a', '/favicon.svg', '/og/a.png'])
+    // without the site's address, an absolute link is another site's
+    expect(links(head, '/docs/a')).toEqual(['/favicon.svg'])
   })
 
   it("matches the exported paths with the dynamic routes as Hono does", () => {

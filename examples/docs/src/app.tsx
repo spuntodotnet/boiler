@@ -2,9 +2,6 @@ import { createApp } from '@spunto/boiler'
 import { pageBySlug, pages, searchIndex } from './docs'
 import { Layout } from './Layout'
 
-// The site's address, for the sitemap: a static host doesn't say it.
-const SITE = 'https://docs.example.com'
-
 const app = createApp({ layout: Layout })
 
 app.get('/', (c) =>
@@ -46,9 +43,11 @@ app.get('/docs/:slug', (c) => {
 
 // Not pages, exported as files all the same.
 app.get('/search.json', (c) => c.json(searchIndex()))
-app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`))
+// The site's address, for absolute URLs: the request's — the export's `origin` (vite.config.ts), or the server's.
+const site = (url: string) => new URL(url).origin
+app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${site(c.req.url)}/sitemap.xml\n`))
 app.get('/sitemap.xml', (c) => {
-  const urls = ['/', ...pages.map((p) => p.href)].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')
+  const urls = ['/', ...pages.map((p) => p.href)].map((p) => `<url><loc>${site(c.req.url)}${p}</loc></url>`).join('')
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, 200, {
     'content-type': 'application/xml',
   })

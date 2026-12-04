@@ -22,6 +22,10 @@ function set(next: NavigationState) {
   for (const listener of listeners) listener()
 }
 
+/** A path of `boiler({ reload })`, or under one: not this app's, loaded for real. */
+export const reloads = (pathname: string) =>
+  __BOILER_RELOAD__.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+
 export const navigationStarted = (url: string) => set({ pending: true, url })
 export const navigationEnded = () => state.pending && set(IDLE)
 

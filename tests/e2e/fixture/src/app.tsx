@@ -19,7 +19,8 @@ function Layout(props: LayoutProps) {
       <body>
         <nav>
           <a href="/a">A</a> <a href="/b">B</a> <a href="/slow">Slow</a> <a href="/long#end">Long end</a>{' '}
-          <a href="/data.json">JSON</a> <a href="/b" data-reload>B (reload)</a>
+          <a href="/data.json">JSON</a> <a href="/b" data-reload>B (reload)</a>{' '}
+          <a href="/elsewhere/page">Elsewhere</a>
         </nav>
         <Indicator />
         <Counter />
@@ -85,6 +86,8 @@ app.get('/long', (c) =>
   ),
 )
 app.get('/data.json', (c) => c.json({ ok: true }))
+// Another server's page (`boiler({ reload: ['/elsewhere'] })` in vite.config.ts).
+app.get('/elsewhere/*', (c) => c.html('<!doctype html><h1>Elsewhere</h1>'))
 
 async function Boom(): Promise<never> {
   throw new Error('boom: a real rendering error')

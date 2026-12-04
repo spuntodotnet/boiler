@@ -51,7 +51,7 @@ app.on(['GET', 'HEAD'], ['/', '/pricing', '/_site/*'], (c) =>
 
 What your server knows — a session, a setting read from its database — goes in `env`: the Boiler app reads it as `c.env` (type it with `createApp<{ Bindings: … }>()`), no request back to your API.
 
-Give the build an `assetsDir` of its own (`build: { assetsDir: '_site' }` in its `vite.config.ts`) so that its files don't meet your app's `/assets/`. Links from a Boiler page to a page of your app are fetched as an RSC payload first, then loaded for real when the answer isn't one: mark them `data-reload` to skip that request.
+Give the build an `assetsDir` of its own (`build: { assetsDir: '_site' }` in its `vite.config.ts`) so that its files don't meet your app's `/assets/`. Links from a Boiler page to a page of your app are fetched as an RSC payload first, then loaded for real when the answer isn't one: name your app's paths in `boiler({ reload: ['/app', '/login'] })` to skip that request — for every link, those a library draws included — or mark a link `data-reload`.
 
 ## Docker
 

@@ -74,6 +74,16 @@ test('data-reload opts out of client-side navigation', async ({ page }) => {
   await expect(page.locator('#counter')).toHaveText('0')
 })
 
+test('a path of boiler({ reload }) is loaded for real, without an RSC request first', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  const document = page.waitForRequest((r) => r.resourceType() === 'document' && r.url() === `${base}/elsewhere/page`)
+  await page.click('nav >> text=Elsewhere')
+  await document
+  await expect(page.locator('h1')).toHaveText('Elsewhere')
+  expect(requests.filter((u) => u.includes('__rsc'))).toEqual([])
+})
+
 test('a rendering error answers 500', async ({ page }) => {
   const response = await page.goto(`${base}/boom`)
   expect(response!.status()).toBe(500)

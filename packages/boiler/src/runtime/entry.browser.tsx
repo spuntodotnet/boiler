@@ -17,11 +17,29 @@ import { navigate } from '../navigation.js'
 // Boiler: a page of a static export (`boiler({ export })`) fetches the next pages' payloads as files
 const isStatic = '__BOILER_STATIC' in globalThis
 
+// Boiler: back and forward return to where each page was scrolled. Left to itself, the browser restores the position
+// at once, on the page still on screen — the one it belongs to isn't fetched yet, and may be too short to scroll that
+// far. Boiler keeps each history entry's position (by the Navigation API's entry key, kept across reloads) and
+// restores it once that entry's page is rendered. Without the Navigation API, the browser does as before.
+const history_ = (globalThis as { navigation?: { currentEntry: { key: string } | null } }).navigation
+const entryKey = () => history_?.currentEntry?.key
+const SCROLL_STORAGE = 'boiler:scroll'
+const positions = new Map<string, [number, number]>()
+try {
+  if (history_) for (const [key, at] of JSON.parse(sessionStorage.getItem(SCROLL_STORAGE) ?? '[]')) positions.set(key, at)
+} catch {} // no sessionStorage (a privacy setting): positions last as long as the page
+function restoreScroll() {
+  const at = positions.get(entryKey()!)
+  if (at) window.scrollTo(...at)
+  return Boolean(at)
+}
+
 async function main() {
   // stash `setPayload` function to trigger re-rendering
   // from outside of `BrowserRoot` component (e.g. server function call, navigation, hmr)
   let setPayload: (v: RscPayload) => void
   let scrollPending = false
+  let restorePending = false // back/forward: the position the entry was left at
   // Only the latest fetch of a page may put it on screen. A newer one aborts
   // an older one still waiting for its answer; once handed to React, a page is
   // never aborted (its stream would end in an error): React drops it for the
@@ -48,6 +66,10 @@ async function main() {
     // page shows its top, or its #hash
     React.useLayoutEffect(() => {
       if (shown === latest) navigationEnded() // not while a newer one is under way
+      if (restorePending) {
+        restorePending = false
+        restoreScroll()
+      }
       if (!scrollPending) return
       scrollPending = false
       const id = decodeURIComponent(window.location.hash.slice(1))
@@ -60,11 +82,14 @@ async function main() {
     // `<html data-hydrated>`, for CSS that tells inert buttons from live ones
     React.useEffect(() => {
       document.documentElement.setAttribute('data-hydrated', '')
+      // back to an entry of an earlier document (left before a reload): the browser, told not to restore it, doesn't
+      if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward')
+        restoreScroll()
     }, [])
 
     // re-fetch/render on client side navigation
     React.useEffect(() => {
-      return listenNavigation((scroll) => fetchRscPayload({ scroll, navigation: true }))
+      return listenNavigation((scroll, restore) => fetchRscPayload({ scroll, restore, navigation: true }))
     }, [])
 
     return payload.root
@@ -77,7 +102,7 @@ async function main() {
   // page (or its #hash); on back/forward and on HMR, leave the scroll as is.
   // `refresh`: a network or server failure rejects, rather than reloading the
   // page (a page that refreshes itself every few seconds shouldn't on a blip)
-  async function fetchRscPayload(options: { scroll?: boolean; navigation?: boolean; refresh?: boolean } = {}) {
+  async function fetchRscPayload(options: { scroll?: boolean; restore?: boolean; navigation?: boolean; refresh?: boolean } = {}) {
     const id = ++latest
     waiting?.abort()
     const controller = (waiting = new AbortController())
@@ -96,6 +121,7 @@ async function main() {
       if (id !== latest) return // a newer navigation started meanwhile
       if (waiting === controller) waiting = undefined
       scrollPending = Boolean(options.scroll)
+      restorePending = Boolean(options.restore)
       shown = id
       setPayload(payload)
     } catch (error) {
@@ -157,24 +183,55 @@ async function main() {
 // Client-side navigation: same-origin links, history.pushState/replaceState
 // and back/forward fetch the new page's RSC payload. Only a change of path or
 // query is a navigation: a #hash alone is left to the browser (it scrolls).
-function listenNavigation(onNavigation: (scroll: boolean) => void) {
+function listenNavigation(onNavigation: (scroll: boolean, restore: boolean) => void) {
   const key = () => window.location.pathname + window.location.search
   // Boiler: the address the page on screen was fetched for. A shallow entry
   // (`navigate(href, { shallow: true })`) says it in its state: back/forward
   // to it fetches nothing if that page is on screen.
   let current = pageOf(window.history.state) ?? key()
   setPageOnScreen(current)
-  const navigate = (scroll: boolean) => {
+  // Boiler: the entry the page on screen belongs to, until the address changes
+  let entry = entryKey()
+  const keepScroll = (key = entryKey()) => {
+    // not while the next page is on its way: what is on screen isn't the entry's page
+    if (key && !snapshot().pending) positions.set(key, [window.scrollX, window.scrollY])
+  }
+  const navigate = (scroll: boolean, restore = false) => {
+    // the entry just left: where it was scrolled, before a scroll event says it (they come a frame later)
+    keepScroll(entry)
+    entry = entryKey()
     const page = pageOf(window.history.state) ?? key()
     locationChanged()
-    if (page === current) return
+    if (page === current) {
+      if (restore) restoreScroll() // the same page (another #hash, a shallow entry): at once
+      return
+    }
     current = page
     setPageOnScreen(page)
-    onNavigation(scroll)
+    onNavigation(scroll, restore)
   }
 
-  const onPopState = () => navigate(false)
+  const onPopState = () => navigate(false, true)
   window.addEventListener('popstate', onPopState)
+
+  const onScroll = () => keepScroll()
+  // Leaving the document (a reload, another site): the browser restores its scroll when it comes back, as usual, and
+  // the positions kept wait in sessionStorage for back/forward to the entries of this document.
+  const onPageHide = () => {
+    window.history.scrollRestoration = 'auto'
+    try {
+      sessionStorage.setItem(SCROLL_STORAGE, JSON.stringify([...positions].slice(-100)))
+    } catch {}
+  }
+  const onPageShow = () => {
+    window.history.scrollRestoration = 'manual'
+  }
+  if (history_) {
+    window.history.scrollRestoration = 'manual'
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow) // back from the bfcache
+  }
 
   const oldPushState = window.history.pushState
   window.history.pushState = function (...args) {
@@ -218,6 +275,9 @@ function listenNavigation(onNavigation: (scroll: boolean) => void) {
   return () => {
     document.removeEventListener('click', onClick)
     window.removeEventListener('popstate', onPopState)
+    window.removeEventListener('scroll', onScroll)
+    window.removeEventListener('pagehide', onPageHide)
+    window.removeEventListener('pageshow', onPageShow)
     window.history.pushState = oldPushState
     window.history.replaceState = oldReplaceState
   }

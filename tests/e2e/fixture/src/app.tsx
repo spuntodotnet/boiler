@@ -22,7 +22,7 @@ function Layout(props: LayoutProps) {
       <body>
         <nav>
           <a href="/a">A</a> <a href="/b">B</a> <a href="/slow">Slow</a> <a href="/long#end">Long end</a>{' '}
-          <a href="/data.json">JSON</a> <a href="/b" data-reload>B (reload)</a>{' '}
+          <a href="/data.json">JSON</a> <a href="/b" data-reload>B (reload)</a> <a href="/plain">Plain</a>{' '}
           <a href="/elsewhere/page">Elsewhere</a>
         </nav>
         <Indicator />
@@ -47,6 +47,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 app.get('/healthz', (c) => c.text('ok'))
 app.get('/a', (c) => c.render(<h1>Page A</h1>, { title: 'A' }))
 app.get('/b', (c) => c.render(<h1>Page B</h1>, { title: 'B' }))
+// A page of content sent without JavaScript (`js: false`): plain HTML, its links load for real.
+app.get('/plain', (c) =>
+  c.render(
+    <>
+      <h1>Page Plain</h1>
+      <a id="plain-to-b" href="/b">
+        To B
+      </a>
+    </>,
+    { title: 'Plain', js: false },
+  ),
+)
 app.get('/heavy', (c) =>
   c.render(
     <>

@@ -78,6 +78,10 @@ The export renders each page once, without a request from a visitor. What can't 
 
 What the export can't see: a page that **reads** a cookie, a header or the query renders them as they were at build time — absent. Such a page belongs on a server.
 
+## Pages without JavaScript
+
+A site of content often needs no JavaScript on most pages: render them with `c.render(page, { js: false })` ([A page without JavaScript](/docs/client-components#a-page-without-javascript)) and they are exported as plain HTML, like a static site generator's.
+
 ## Limits
 
 - **Built once**: a page shows the data of the build. Rebuild to update it (a CMS's webhook, a scheduled CI job).

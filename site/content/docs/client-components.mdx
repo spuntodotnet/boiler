@@ -36,6 +36,23 @@ export async function Article({ slug }: { slug: string }) {
 
 React DOM (about 77 kB gzipped) and the code of the client components the page uses — each client component module is its own chunk (with the code it shares with others in shared chunks), so a page doesn't load another page's components. To group some of them, pass `clientChunks` to `boiler()` ([Reference](/docs/reference)). Server components, their imports, your data layer, your markdown or syntax highlighting libraries: none of it. Check it with `vite build`: the client bundle is in `dist/client/assets`.
 
+## A page without JavaScript
+
+A page of content — an article, a page of documentation — may need no JavaScript at all. Render it with `js: false`:
+
+```tsx
+app.get('/docs/:slug', (c) => c.render(<Article slug={c.req.param('slug')} />, { title, js: false }))
+```
+
+It is sent as **plain HTML**: no React in the browser, no payload inlined for hydration, no module preloaded. Its links load the next page for real, as on any website. On Spunto Lite's documentation, that is 77 kB of JavaScript (gzipped) a page doesn't download, and an HTML half as big.
+
+- Client components on the page — the layout's included — are drawn as HTML but stay **inert**. The layout receives `js` among its props: give it a widget that works without React there (a theme toggle as a few lines of inline `<script>`, a plain `<a>` instead of a client link).
+- A **navigation from a page with JavaScript** to it still happens client-side, from its payload: only the page loaded as a document goes without.
+- `useLocation()`, `refresh()`, server actions called from JavaScript: they need React in the browser. A `<form action={…}>` still works, posted as plain HTML.
+- It works the same with `boiler start`, `loadBuild()` and the [static export](/docs/static-export).
+
+Try any page that way by adding `?__nojs` to its URL.
+
 ## Before hydration
 
 The HTML arrives first, then the browser's JavaScript: until React has hydrated a client component, it is drawn but its handlers aren't attached — a click on its button does nothing. On a fast connection that lasts a few hundred milliseconds; on a slow phone, longer. Neither React nor Boiler hides it; three ways to deal with it, simplest first:

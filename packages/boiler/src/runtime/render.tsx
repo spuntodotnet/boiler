@@ -12,7 +12,7 @@ export type RscPayload = {
   redirect?: string
 }
 
-export async function renderPage(root: ReactNode, status?: number): Promise<Response> {
+export async function renderPage(root: ReactNode, status?: number, page: { js?: boolean } = {}): Promise<Response> {
   const context = renderContext.getStore() ?? { isRsc: false, nojs: false }
   const payload: RscPayload = {
     root,
@@ -49,7 +49,8 @@ export async function renderPage(root: ReactNode, status?: number): Promise<Resp
   const ssr = await import.meta.viteRsc.loadModule<typeof import('./entry.ssr.js')>('ssr', 'index')
   const html = await ssr.renderHTML(rscStream, {
     formState: context.formState,
-    debugNojs: context.nojs,
+    // `?__nojs` (to try a page without JavaScript), or a page sent without it: `c.render(page, { js: false })`
+    debugNojs: context.nojs || page.js === false,
     signal: context.signal,
     onError: onSsrError,
     url: context.url,

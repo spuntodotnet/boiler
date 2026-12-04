@@ -2,8 +2,11 @@
 // wired to the user's app.
 import react from '@vitejs/plugin-react'
 import rsc from '@vitejs/plugin-rsc'
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 import type { PluginOption } from 'vite'
 
 export type BoilerOptions = {
@@ -36,10 +39,63 @@ export type BoilerOptions = {
 const APP_ID = 'virtual:spunto-boiler/app'
 const runtime = (file: string) => fileURLToPath(new URL(`./runtime/${file}`, import.meta.url))
 
+// The two transforms of plugin-rsc that warn SOURCEMAP_BROKEN at every build: they only change line 1 of what they
+// touch — the license comment of React's server builds (an AsyncLocalStorage import prepended), the import of the
+// assets manifest (its path). Every other line keeps its mapping: a production error still names your file and line
+// (tests/traces.test.mjs). Their warnings are dropped; any other plugin's still shows.
+const HARMLESS_SOURCEMAP_WARNINGS = ['rsc:inject-async-local-storage', 'rsc:virtual:vite-rsc/assets-manifest']
+
+// The client build's files that `loadBuild()` sends compressed: a `.br` and a `.gz` next to each, at the
+// highest levels — once at build time, rather than at every request.
+const PRECOMPRESSED = /\.(js|mjs|css|html|svg|json|txt|xml|webmanifest|wasm)$/
+
+async function precompress(dir: string) {
+  const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
+    .filter((f) => f.isFile() && PRECOMPRESSED.test(f.name))
+    .map((f) => path.join(f.parentPath, f.name))
+  await Promise.all(
+    files.map(async (file) => {
+      const content = await readFile(file)
+      const [br, gz] =
+        content.length < 1024 // a packet anyway
+          ? []
+          : await Promise.all([
+              promisify(brotliCompress)(content, {
+                params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: content.length },
+              }),
+              promisify(gzip)(content, { level: 9 }),
+            ])
+      // an outDir that isn't emptied (outside the project) may hold those of an older build
+      for (const [ext, compressed] of [['.br', br], ['.gz', gz]] as const) {
+        if (compressed && compressed.length < content.length) await writeFile(file + ext, compressed)
+        else await rm(file + ext, { force: true })
+      }
+    }),
+  )
+}
+
 export default function boiler(options: BoilerOptions = {}): PluginOption[] {
   const allowedHosts = options.allowedHosts ?? ['.spunto.net']
   let root = process.cwd()
   return [
+    {
+      // Before plugin-rsc, which reads where each build goes in its own `config`.
+      name: 'spunto-boiler:out-dir',
+      config(user) {
+        // plugin-rsc writes to dist/client, dist/rsc and dist/ssr whatever
+        // `build.outDir` says: `vite build --outDir out` gives out/client,
+        // out/rsc and out/ssr, as `loadBuild({ dist: 'out' })` expects.
+        const outDir = user.build?.outDir
+        if (!outDir) return
+        const environments = Object.fromEntries(
+          ['client', 'rsc', 'ssr'].map((name) => [
+            name,
+            { build: { outDir: user.environments?.[name]?.build?.outDir ?? path.join(outDir, name) } },
+          ]),
+        )
+        return { environments }
+      },
+    },
     rsc({
       entries: {
         rsc: runtime('entry.rsc.js'),
@@ -78,6 +134,17 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
       },
       resolveId(id) {
         if (id === APP_ID) return path.resolve(root, options.app ?? 'src/app.tsx')
+      },
+      onLog(_level, log) {
+        if (log.code === 'SOURCEMAP_BROKEN' && HARMLESS_SOURCEMAP_WARNINGS.includes(log.plugin!)) return false
+      },
+    },
+    {
+      name: 'spunto-boiler:precompress',
+      apply: 'build',
+      applyToEnvironment: (environment) => environment.name === 'client',
+      async writeBundle() {
+        await precompress(this.environment.config.build.outDir)
       },
     },
   ]

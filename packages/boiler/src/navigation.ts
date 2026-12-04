@@ -12,6 +12,23 @@ export function useNavigation(): NavigationState {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot)
 }
 
+const noSubscription = () => () => {}
+
+/**
+ * Whether this component is hydrated: `false` on the server and while React
+ * hydrates it, `true` from then on (and at once in a component mounted after).
+ * Before, its handlers aren't attached: a button can say so
+ * (`disabled={!hydrated}`) rather than do nothing when clicked. `<html
+ * data-hydrated>` says it for the whole page, for CSS alone.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  )
+}
+
 /**
  * Goes to `href` like a click on a link: the page's RSC payload is fetched and
  * swapped in, the top of the page (or its #hash) is shown. Another origin, or

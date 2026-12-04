@@ -81,6 +81,8 @@ Zod 4, re-exported.
 | `reload` | `string[]` — paths of the same origin the app doesn't serve (and what's under them): links and `navigate()` to them load the page for real; `[]` |
 | `clientChunks` | `(meta: { id, normalizedId, serverChunk }) => string \| undefined` — the browser chunk of each client component module (`@vitejs/plugin-rsc`'s option); one chunk per module by default, so a page loads only the client components it uses |
 
+`vite build` writes `dist/client` (the browser's files, each compressible one with a `.br` and a `.gz`), `dist/rsc` and `dist/ssr`. `build.outDir` (or `vite build --outDir out`) moves the three: `out/client`, `out/rsc`, `out/ssr` — serve them with `boiler start out` or `loadBuild({ dist: 'out' })`.
+
 ## `@spunto/boiler/navigation`
 
 For client components ([Navigation](/docs/navigation)).
@@ -88,6 +90,10 @@ For client components ([Navigation](/docs/navigation)).
 ### `useNavigation()`
 
 `{ pending, url }`: whether a client-side navigation is under way, and where to. `{ pending: false, url: null }` on the server.
+
+### `useHydrated()`
+
+`true` once this component is hydrated (and at once in a component mounted after); `false` on the server and during hydration. To disable or mark what only works with JavaScript ([Client components](/docs/client-components#before-hydration)).
 
 ### `navigate(href, options?)`
 
@@ -101,11 +107,11 @@ Renders the current page again on the server and reconciles it, keeping client s
 
 ### `loadBuild(options?)`
 
-`await loadBuild({ dist })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD; those under `build.assetsDir` cached for a year, `immutable`), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory. See [Deployment](/docs/deployment#in-a-server-of-your-own).
+`await loadBuild({ dist, compress })` → `{ fetch(request, env?) }`: the build of `vite build` as a `fetch` handler — the files of `dist/client` (GET, HEAD; those under `build.assetsDir` cached for a year, `immutable`), then the app, which receives `env` as `c.env`. Sets `NODE_ENV` to `production` if unset — for the whole process, the host server included ([why](/docs/deployment#node_env)) — and applies the server builds' source maps to stack traces. `dist`: `dist` by default, relative to the working directory (the build's `outDir`). `compress`: brotli or gzip, as `accept-encoding` asks — the build's files from their `.br` / `.gz`, the rest as it streams; `true` by default ([Compression](/docs/deployment#compression)).
 
 ## `boiler start`
 
-Serves `dist/` (after `vite build`): `loadBuild()` under `@hono/node-server`. `PORT` (3000), `HOST` (0.0.0.0).
+`boiler start [dir]` serves the build (after `vite build`; `dir`: its `outDir`, `dist` by default): `loadBuild()` under `@hono/node-server`. `PORT` (3000), `HOST` (0.0.0.0), `SHUTDOWN_TIMEOUT` (seconds given to the requests under way on `SIGTERM`, 10), `COMPRESS` (`0`: no compression).
 
 ## `npm create @spunto/boiler`
 
@@ -120,3 +126,4 @@ Creates an app in a folder (`@spunto/create-boiler`, released with `@spunto/boil
 | `?__nojs` | serve the page without its scripts (to try it without JS) |
 | `data-reload` | on a link: a full page load instead of a client-side navigation |
 | `data-navigating` | on `<html>`, set by Boiler while a navigation is under way |
+| `data-hydrated` | on `<html>`, set by Boiler once the page is hydrated |

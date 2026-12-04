@@ -69,6 +69,7 @@ navigate('/search?q=boiler', { replace: true }) // replaces the history entry
 ## When the browser takes over
 
 - **`data-reload`** on a link: a full page load, when you want one.
+- **Another server's paths**: `boiler({ reload: ['/app', '/login'] })` in `vite.config.ts` names the paths of the same origin that the app doesn't serve (a server it is [mounted in](/docs/deployment#in-a-server-of-your-own)). A link or `navigate()` to one of them, or under it, loads the page for real — even a link you don't write, drawn by a library.
 - **Not a page**: when the answer isn't an RSC payload — a JSON route, a file, an HTML page served by a route of its own like `/api/docs` — the browser loads it for real.
 - **An error**: if the request fails (network, server down), the browser loads the page itself and shows what it gets.
 

@@ -24,6 +24,13 @@ export type BoilerOptions = {
    * no others. Return the same name for modules that should share a chunk.
    */
   clientChunks?: (meta: { id: string; normalizedId: string; serverChunk: string }) => string | undefined
+  /**
+   * Paths of the same origin that this app doesn't serve — the pages of a
+   * server it is mounted in (`/app`, `/login`). A link or `navigate()` to one
+   * of them, or to a path under it, loads the page for real instead of asking
+   * it for an RSC payload first: `data-reload` for links you don't write.
+   */
+  reload?: string[]
 }
 
 const APP_ID = 'virtual:spunto-boiler/app'
@@ -56,7 +63,10 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
         // tells `loadBuild()`, which serves them with a year-long cache.
         const assets = `/${(user.build?.assetsDir ?? 'assets').replace(/^\/+|\/+$/g, '')}/`
         return {
-          define: { __BOILER_ASSETS__: JSON.stringify(assets) },
+          define: {
+            __BOILER_ASSETS__: JSON.stringify(assets),
+            __BOILER_RELOAD__: JSON.stringify((options.reload ?? []).map((p) => p.replace(/\/+$/, '') || '/')),
+          },
           server: { allowedHosts },
           preview: { allowedHosts },
           optimizeDeps: { exclude: ['@spunto/boiler'] },

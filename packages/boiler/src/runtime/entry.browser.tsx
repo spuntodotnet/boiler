@@ -10,7 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
-import { navigationEnded, navigationStarted } from './navigation-store.js'
+import { navigationEnded, navigationStarted, reloads } from './navigation-store.js'
 import { createRscRenderRequest } from './request.js'
 
 async function main() {
@@ -172,6 +172,7 @@ function listenNavigation(onNavigation: (scroll: boolean) => void) {
       link.origin === location.origin &&
       !link.hasAttribute('download') &&
       !link.hasAttribute('data-reload') && // opt out: a full page load
+      !reloads(link.pathname) && // another server's page (`boiler({ reload })`): the same
       link.pathname + link.search !== key() && // same page, maybe another #hash: the browser's job
       e.button === 0 && // left clicks only
       !e.metaKey && // open in new tab (mac)

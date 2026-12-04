@@ -26,6 +26,10 @@ Renders `page` (a React node) in the layout. Returns `Promise<Response>`.
 | `description` | `<meta name="description">`, `og:description` |
 | `status` | the response's status |
 
+### `getContext()`
+
+`getContext<Env>()` → the request's Hono `Context`, **inside a server action**: what your middlewares set (`getContext<Env>().var.user`), a cookie, a header. Throws elsewhere — a page reads `c` from its route. See [Server actions](/docs/server-actions#the-session).
+
 ### `Meta`
 
 `<Meta title description />` — the SEO tags, for a layout's `<head>`.

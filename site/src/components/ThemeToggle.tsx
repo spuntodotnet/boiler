@@ -4,7 +4,7 @@ import { MoonIcon, SunIcon } from 'lucide-react'
 
 /** Light or dark, kept in localStorage; the script in the layout's <head> applies it before the first paint.
  *  Without JavaScript the page follows the system's preference, from that same script… or stays light. */
-export function ThemeToggle() {
+export function ThemeToggle({ label }: { label: string }) {
   function toggle() {
     const dark = document.documentElement.classList.toggle('dark')
     localStorage.setItem('theme', dark ? 'dark' : 'light')
@@ -13,8 +13,8 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label="Switch between light and dark"
-      title="Light / dark"
+      aria-label={label}
+      title={label}
       className="flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:text-surface-foreground"
     >
       {/* both drawn by the server, CSS shows the one that applies: no flash, no state */}

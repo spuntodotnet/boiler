@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { readdirSync, readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+import { SITE_URL } from './src/origin.ts'
 
 // The brand kit and the design system ship TypeScript source: the server
 // builds compile them instead of leaving them to Node. The design system's
@@ -45,7 +46,8 @@ export default defineConfig({
     },
     docsSources(),
     tailwindcss(),
-    boiler(),
+    // the site as static files too (dist/static), rendered at its public address: test/seo.test.ts reads them
+    boiler({ export: { origin: SITE_URL } }),
   ],
   ssr: { noExternal: sources },
   environments: {

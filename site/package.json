@@ -7,7 +7,8 @@
     "build": "vite build",
     "start": "boiler start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "og": "node scripts/og.ts"
   },
   "dependencies": {
     "@spunto/boiler": "*",

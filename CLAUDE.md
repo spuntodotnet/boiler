@@ -21,17 +21,26 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   (`packages/boiler/test`, `npm run typecheck`): a change that makes them `any` is a regression even if it compiles.
 - **The docs are part of the change.** A behaviour that changes or appears updates `site/content/docs/*.mdx`
   (and `reference.mdx` for an export); `llms.txt` and the search read them.
-- **The home page changes here**, in `site/src/home.ts`: its sections, words (English and French) and figures, each
-  written out with its source. The brand kit (`@spunto/brand-kit`) only provides the sections and how they are drawn
-  (`HomeEditionView`), the 3D and the paint; the site's build passes the home to its `checkEdition`, and an error
-  fails it. The kit's editions (coderhammer/spunto) are only examples.
+- **The home page changes here**, in `site/src/pages/HomePage.tsx`: JSX composed from the design system's
+  landing-page kit (`@spunto/design-system/marketing`: `Hero`, `Band`, `Stats`, `FeatureGrid`, `Steps`, `Faq`,
+  `CtaBand`; the 3D from `/three`), in English on `/` and French on `/fr`: its words in `site/src/home/copy.ts`, both
+  languages. Its figures live in `site/src/home/facts.ts`, each with its source; `site/test/home.test.tsx` fails when
+  the page prints a figure that isn't one of them. The bar and the footer of every page are the design system's
+  `SiteHeader`/`SiteFooter` (`site/src/Layout.tsx`, with the language switch); the site is Tailwind v4 on the design
+  system's tokens (`data-product="boiler"`, light and dark). The brand kit (`@spunto/brand-kit`) only gives the
+  product's words and the family's products. The docs are in English only.
+- **SEO and shared links** (`site/src/seo.tsx`, `site/src/og.tsx`): every absolute address starts with `SITE_URL`
+  (`site/src/origin.ts`), never with the request's host. Canonical, `hreflang`, Open Graph/X, JSON-LD and the sitemap
+  come from there; the Open Graph images are PNGs in `site/public/og/`, drawn by `OgCard` and captured by
+  `npm run og -w boiler-site` (after a change of a docs title or of the card). `site/test/seo.test.ts` checks every
+  public page on the build and on the static export (`dist/static`, written by every build of the site).
 - Comments say why, in English, in the voice of the existing code.
 
 ## Working on it
 
 ```sh
 npm ci && npm run build     # the packages (tsc), the template, the example, the site
-npm test                    # the packages' tests (vitest): validation, OpenAPI, the template's copy
+npm test                    # the tests (vitest): validation, OpenAPI, the template's copy; the site's figures and SEO (after the build)
 npm run typecheck           # the packages, the type tests, the template, the example, the site, the e2e fixture
 bash packages/create-boiler/test/scaffold.sh   # after the build: a new app from the packed packages, served
 npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example

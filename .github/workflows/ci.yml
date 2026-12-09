@@ -38,6 +38,7 @@ jobs:
           for _ in $(seq 1 30); do curl -sf localhost:3000/healthz && curl -sf localhost:3001/healthz && break; sleep 1; done
           check() { code=$(curl -s -o /dev/null -w '%{http_code}' "$1"); echo "$1 → $code"; [ "$code" = "$2" ]; }
           check localhost:3000/ 200
+          check localhost:3000/fr 200
           check localhost:3000/docs/quickstart 200
           check localhost:3000/docs/nope 404
           check 'localhost:3000/api/search?q=openapi' 200

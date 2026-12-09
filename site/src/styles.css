@@ -1,15 +1,27 @@
-/* boiler.spunto.net — the brand's neutrals and Boiler's paint (field, signal,
- * tone) arrive as variables from the layout; the fonts from brand-fonts.css. */
+/* boiler.spunto.net — Tailwind and the design system's tokens (its fonts, Boiler's paint through
+ * `data-product="boiler"` on <html>, light and `.dark`). The home and the bar are drawn with the
+ * design system's classes; the docs below with these rules, on its tokens, so they follow the theme. */
 
+@import "tailwindcss";
+@import "@spunto/design-system/styles.css";
+@custom-variant dark (&:is(.dark *));
+/* the design system ships its components as source: Tailwind reads their classes there */
+@source "../../node_modules/@spunto/design-system/src/components/marketing";
+@source "../../node_modules/@spunto/design-system/src/three";
+
+/* What the docs' rules name, on the design system's tokens. */
 :root {
-  --display: 'Young Serif', Georgia, serif;
-  --sans: Geist, ui-sans-serif, system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --radius: 4px;
+  --paper: var(--background);
+  --ink: var(--foreground);
+  --muted: var(--muted-foreground);
+  --line: var(--border);
+  --display: var(--font-display);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
   color-scheme: light;
 }
+.dark { color-scheme: dark; }
 
-* { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
 body {
   margin: 0;
@@ -21,28 +33,20 @@ body {
   font: 16px/1.65 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
-a { color: inherit; }
+body > main, body > .docs { flex: 1; }
 code, pre, kbd { font-family: var(--mono); }
 
-/* --- header & footer ---------------------------------------------------- */
+/* --- the bar ------------------------------------------------------------- */
 
-.top {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px clamp(16px, 4vw, 40px);
-  background: var(--field);
-  color: #fff;
-  border-bottom: 1px solid color-mix(in oklab, var(--signal) 18%, transparent);
-}
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; }
+.brand em { font-style: normal; color: var(--surface-accent); }
+
+/* fixed at the top of the window, over the bar */
 .progress {
-  position: absolute;
+  position: fixed;
+  z-index: 60;
   left: 0;
-  bottom: -1px;
+  top: 0;
   height: 2px;
   width: 0;
   background: var(--signal);
@@ -51,27 +55,14 @@ code, pre, kbd { font-family: var(--mono); }
 }
 /* creeps toward the end while pending (never reaches it), fills and fades when the page arrives */
 .progress[data-active] { width: 85%; opacity: 1; transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 0s; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; }
-.brand em { font-style: normal; color: var(--signal); }
-.top nav { display: flex; gap: clamp(12px, 3vw, 28px); font-size: 0.94rem; }
-.top nav a { text-decoration: none; opacity: 0.85; }
-.top nav a:hover { opacity: 1; color: var(--signal); }
 
-.bottom {
-  margin-top: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 24px clamp(16px, 4vw, 40px);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.bottom span { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bottom a:hover { color: var(--tone); }
+/* the home's snippets: always on the dark code surface, so shiki's dark colours (highlightCode writes both) */
+.snippet pre { margin: 0; background: transparent !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet span { color: var(--shiki-dark); }
 
-.kicker { font: 500 0.78rem/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tone); margin: 0 0 12px; }
+footer a:not([class]) { text-decoration: underline; text-underline-offset: 3px; }
+
+.kicker { font: 500 0.78rem/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); margin: 0 0 12px; }
 
 /* --- docs ---------------------------------------------------------------- */
 
@@ -91,7 +82,7 @@ code, pre, kbd { font-family: var(--mono); }
 .nav-section ul { list-style: none; margin: 0; padding: 0; }
 .nav-section a { display: block; padding: 4px 10px; margin-left: -10px; border-radius: var(--radius); text-decoration: none; color: var(--muted); }
 .nav-section a:hover { color: var(--ink); background: color-mix(in oklab, var(--line) 50%, transparent); }
-.nav-section a[aria-current='page'] { color: var(--ink); background: color-mix(in oklab, var(--tone) 12%, transparent); font-weight: 500; }
+.nav-section a[aria-current='page'] { color: var(--ink); background: color-mix(in oklab, var(--primary) 12%, transparent); font-weight: 500; }
 
 .search { position: relative; }
 .search input {
@@ -99,11 +90,11 @@ code, pre, kbd { font-family: var(--mono); }
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   color: var(--ink);
 }
-.search input:focus { outline: 2px solid color-mix(in oklab, var(--tone) 50%, transparent); outline-offset: 1px; }
+.search input:focus { outline: 2px solid color-mix(in oklab, var(--primary) 50%, transparent); outline-offset: 1px; }
 .hits {
   position: absolute;
   z-index: 10;
@@ -113,13 +104,13 @@ code, pre, kbd { font-family: var(--mono); }
   list-style: none;
   margin: 0;
   padding: 6px;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
 }
 .hits a { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 10px; border-radius: var(--radius); text-decoration: none; }
-.hits a:hover { background: color-mix(in oklab, var(--tone) 8%, transparent); }
+.hits a:hover { background: color-mix(in oklab, var(--primary) 8%, transparent); }
 .hit-title { font-weight: 500; }
 .hit-section { font: 0.72rem var(--mono); color: var(--muted); text-transform: uppercase; align-self: center; }
 .hit-excerpt { grid-column: 1 / -1; font-size: 0.84rem; color: var(--muted); }
@@ -130,13 +121,19 @@ code, pre, kbd { font-family: var(--mono); }
 .prose > .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 32px; }
 .prose h2 { font: 400 1.6rem/1.25 var(--display); margin: 48px 0 12px; scroll-margin-top: 80px; }
 .prose h3 { font-size: 1.1rem; margin: 32px 0 8px; scroll-margin-top: 80px; }
-.prose a { color: var(--tone); text-underline-offset: 3px; }
+.prose a { color: var(--primary); text-underline-offset: 3px; }
 .prose a:hover { text-decoration-thickness: 2px; }
 .prose :not(pre) > code { font-size: 0.88em; padding: 0.12em 0.36em; border-radius: var(--radius); background: color-mix(in oklab, var(--line) 60%, transparent); }
 .prose table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.93rem; display: block; overflow-x: auto; }
 .prose th, .prose td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .prose th { font-weight: 600; }
 .prose li { margin: 4px 0; }
+/* Tailwind's preflight zeroes what markdown relies on: given back inside the prose */
+.prose p, .prose ul, .prose ol, .prose blockquote { margin: 0 0 16px; }
+.prose ul { list-style: disc; padding-left: 1.5em; }
+.prose ol { list-style: decimal; padding-left: 1.5em; }
+.prose blockquote { padding-left: 16px; border-left: 3px solid var(--line); color: var(--muted); }
+.prose hr { margin: 32px 0; border-top: 1px solid var(--line); }
 
 .code { position: relative; margin: 20px 0; }
 .code pre { margin: 0; padding: 16px 18px; border-radius: var(--radius); overflow-x: auto; font-size: 0.86rem; line-height: 1.6; }
@@ -158,7 +155,7 @@ code, pre, kbd { font-family: var(--mono); }
 
 .pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; }
 .pager a { flex: 1; max-width: 48%; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--ink); }
-.pager a:hover { border-color: var(--tone); }
+.pager a:hover { border-color: var(--primary); }
 .pager .next { text-align: right; margin-left: auto; }
 .pager small { display: block; color: var(--muted); font-size: 0.78rem; }
 .edit { margin-top: 24px; font-size: 0.88rem; }
@@ -173,7 +170,6 @@ code, pre, kbd { font-family: var(--mono); }
   .sidebar { position: static; max-height: none; }
   .contents.wide { display: none; }
   .contents.narrow { display: block; }
-  .top nav a[href^='https://www.npmjs'] { display: none; }
 }
 
 /* --- examples ------------------------------------------------------------ */

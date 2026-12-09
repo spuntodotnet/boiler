@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @spunto/boiler && npm run build -w @spunto/create-boiler -w carnet -w docs -w store -w dashboard -w kanban -w boiler-site -w e2e-fixture -w boiler-app",
-    "test": "npm test -w @spunto/boiler -w @spunto/create-boiler",
+    "test": "npm test -w @spunto/boiler -w @spunto/create-boiler -w boiler-site",
     "typecheck": "npm run typecheck -w @spunto/boiler && npm run typecheck -w @spunto/create-boiler -w carnet -w docs -w store -w dashboard -w kanban -w boiler-site -w e2e-fixture -w boiler-app",
     "e2e": "playwright test -c tests/e2e",
     "test:traces": "node --test tests/traces.test.mjs",

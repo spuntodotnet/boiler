@@ -35,14 +35,14 @@ export const api = new Hono()
     route(
       {
         summary: 'Search the docs',
-        description: 'Every word must appear in the page; titles and headings count more.',
+        description: 'Every word must appear in the page; titles and headings count more. Without `q`, no hit: the static export of the site writes this answer as a file.',
         tags: ['Docs'],
         query: z.object({
-          q: z.string().trim().min(2, { error: 'Two characters at least' }).max(100).meta({ example: 'openapi' }),
+          q: z.string().trim().min(2, { error: 'Two characters at least' }).max(100).optional().meta({ example: 'openapi' }),
         }),
         responses: { 200: SearchHit.array() },
       },
-      (c) => c.json(search(c.req.valid('query').q), 200),
+      (c) => c.json(search(c.req.valid('query').q ?? ''), 200),
     ),
   )
 

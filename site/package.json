@@ -6,13 +6,15 @@
     "dev": "vite",
     "build": "vite build",
     "start": "boiler start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@spunto/boiler": "*",
     "@spunto/brand-kit": "^0.17.0",
-    "@spunto/design-system": "^0.98.0",
+    "@spunto/design-system": "^0.110.0",
     "hono": "^4.13.23",
+    "lucide-react": "^1.7.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@mdx-js/rollup": "^3",
     "@shikijs/rehype": "^4.6.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/mdx": "^2.0.14",
     "@types/node": "^24",
     "@types/react": "^19.3.3",
@@ -30,6 +33,7 @@
     "remark-frontmatter": "^5",
     "remark-gfm": "^4",
     "remark-mdx-frontmatter": "^6",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9",
     "vite": "^8.4.1"
   }

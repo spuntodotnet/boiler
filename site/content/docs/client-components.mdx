@@ -92,7 +92,7 @@ From a client component, call your own API with Hono's typed client — see [API
 
 ## Libraries
 
-React libraries that use state or effects must be used from client components. A library that ships TypeScript source or untranspiled JSX may need to be compiled by Vite for the server builds: add it to `ssr.noExternal` and to `environments.rsc.resolve.noExternal` / `environments.ssr.resolve.noExternal` in `vite.config.ts` (this site does it for Spunto's brand kit).
+React libraries that use state or effects must be used from client components. A library that ships TypeScript source or untranspiled JSX may need to be compiled by Vite for the server builds: add it to `ssr.noExternal` and to `environments.rsc.resolve.noExternal` / `environments.ssr.resolve.noExternal` in `vite.config.ts` (this site does it for Spunto's design system and brand kit).
 
 A library compiled that way is bundled with the server build's React. If one of its client components imports React through another package left external (a headless UI library it builds on, say), that package loads React from `node_modules`: two copies of React, and server-side rendering fails with `Cannot read properties of null (reading 'useRef')` (or `useState`, `useContext`…). Add that package to the same `noExternal` lists:
 

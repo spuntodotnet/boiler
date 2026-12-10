@@ -28,7 +28,7 @@ export default app
 | `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog), `docs` (MDX, exported to static files) |
 | `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
 | `tests/e2e` | the browser tests (Playwright) and their fixture app |
-| `site` | https://boiler.spunto.net, built with Boiler: the home in English and French (`site/src/pages/HomePage.tsx`, composed from `@spunto/design-system/marketing`; its words in `site/src/home/copy.ts`, its figures and their sources in `site/src/home/facts.ts`), its SEO and Open Graph images (`site/src/seo.tsx`, `site/public/og/`), all checked by `site/test`, the docs (MDX in `site/content/docs`), the site's own API, `llms.txt` |
+| `site` | https://boiler.spunto.net, built with Boiler: the home in English and French (`site/src/pages/HomePage.tsx`, composed from `@spunto/design-system/marketing`; its words in `site/src/home/copy.ts`, its figures and their sources in `site/src/home/facts.ts`), its SEO and Open Graph images (`site/src/seo.tsx`, `site/public/og/`), all checked by `site/test`, the docs (written in Spunto CMS, see below), the site's own API, `llms.txt` |
 
 ## Develop
 
@@ -38,12 +38,29 @@ npm run build       # the package, the example, the site
 npm test            # the package's tests
 npm run typecheck
 npm run e2e         # in Chromium: tests/e2e (npx playwright install chromium once)
-npm run bench       # the examples' sizes and timings (after the build)
+npm run bench       # the examples' sizes and timings (after the build); --write, then docs:bench (below)
 cd site && npx vite # the site in dev, on :5173
 ```
 
 Built on [`@vitejs/plugin-rsc`](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-rsc); the
 runtime's SSR and browser entries start from its starter example.
+
+## The docs
+
+The docs of https://boiler.spunto.net/docs are written in [Spunto CMS](https://cms.spunto.net) — the list « Doc
+Boiler » of the workspace Work — and served by the framework's own module, `@spunto/boiler/docs` (`site/src/docs.ts`):
+the site reads the published pages when it starts and every 5 minutes. A page's address, description and section
+are its properties `slug`, `description` and `section`; its sub-pages are its sections' pages (the examples).
+
+- **Write**: edit a page in the CMS and publish it; the site shows it within 5 minutes, no deploy.
+- **Preview**: `CMS_API_KEY=<a key of the workspace> npx vite` in `site/` serves the published pages on :5173.
+- **Without a key** (development, CI, the tests): the site serves `site/content/docs.json`, a snapshot of the CMS.
+  `CMS_API_KEY=… npm run docs:snapshot -w boiler-site` writes it again; commit it with the change it documents.
+  `DOCS_SOURCE=snapshot` serves it even with a key.
+- **The numbers** of the examples: after `npm run bench -- --write`, `CMS_API_KEY=… npm run docs:bench -w boiler-site`
+  (an editor's key) writes their tables in the CMS.
+- **The import** of the MDX the docs were written in until 0.14 (`site/scripts/docs-import.ts`): replayable, it reads
+  them from git and writes the list over, page by page — what was written in the CMS since is lost on those pages.
 
 ## Release
 

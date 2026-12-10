@@ -1,6 +1,7 @@
 /* boiler.spunto.net — Tailwind and the design system's tokens (its fonts, Boiler's paint through
  * `data-product="boiler"` on <html>, light and `.dark`). The home and the bar are drawn with the
- * design system's classes; the docs below with these rules, on its tokens, so they follow the theme. */
+ * design system's classes, the docs with its docs' frame and blocks (pages/DocPage.tsx); the few rules below are this
+ * site's own, on its tokens, so they follow the theme. */
 
 @import "tailwindcss";
 @import "@spunto/design-system/styles.css";
@@ -8,12 +9,13 @@
 /* the design system ships its components as source: Tailwind reads their classes there */
 @source "../../node_modules/@spunto/design-system/src/components/marketing";
 @source "../../node_modules/@spunto/design-system/src/three";
+@source "../../node_modules/@spunto/design-system/src/components/docs";
+@source "../../node_modules/@spunto/design-system/src/components/boiler";
 
 /* What the docs' rules name, on the design system's tokens. */
 :root {
   --paper: var(--background);
   --ink: var(--foreground);
-  --muted: var(--muted-foreground);
   --line: var(--border);
   --display: var(--font-display);
   --sans: var(--font-sans);
@@ -33,7 +35,7 @@ body {
   font: 16px/1.65 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
-body > main, body > .docs { flex: 1; }
+body > main, body > [data-docs-layout] { flex: 1; }
 code, pre, kbd { font-family: var(--mono); }
 
 /* --- the bar ------------------------------------------------------------- */
@@ -64,25 +66,7 @@ footer a:not([class]) { text-decoration: underline; text-underline-offset: 3px; 
 
 .kicker { font: 500 0.78rem/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); margin: 0 0 12px; }
 
-/* --- docs ---------------------------------------------------------------- */
-
-.docs {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 56px);
-  max-width: 1180px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 32px clamp(16px, 4vw, 40px) 64px;
-}
-.sidebar { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 0.93rem; }
-.contents.narrow { display: none; }
-.contents summary { cursor: pointer; margin-top: 14px; font-weight: 500; }
-.nav-section p { font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 20px 0 6px; }
-.nav-section ul { list-style: none; margin: 0; padding: 0; }
-.nav-section a { display: block; padding: 4px 10px; margin-left: -10px; border-radius: var(--radius); text-decoration: none; color: var(--muted); }
-.nav-section a:hover { color: var(--ink); background: color-mix(in oklab, var(--line) 50%, transparent); }
-.nav-section a[aria-current='page'] { color: var(--ink); background: color-mix(in oklab, var(--primary) 12%, transparent); font-weight: 500; }
+/* --- docs: this site's search box and its results (components/Search.tsx, pages/SearchPage.tsx) ------ */
 
 .search { position: relative; }
 .search input {
@@ -92,6 +76,7 @@ footer a:not([class]) { text-decoration: underline; text-underline-offset: 3px; 
   border-radius: var(--radius);
   background: var(--card);
   font: inherit;
+  font-size: 0.9rem;
   color: var(--ink);
 }
 .search input:focus { outline: 2px solid color-mix(in oklab, var(--primary) 50%, transparent); outline-offset: 1px; }
@@ -112,77 +97,20 @@ footer a:not([class]) { text-decoration: underline; text-underline-offset: 3px; 
 .hits a { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 10px; border-radius: var(--radius); text-decoration: none; }
 .hits a:hover { background: color-mix(in oklab, var(--primary) 8%, transparent); }
 .hit-title { font-weight: 500; }
-.hit-section { font: 0.72rem var(--mono); color: var(--muted); text-transform: uppercase; align-self: center; }
-.hit-excerpt { grid-column: 1 / -1; font-size: 0.84rem; color: var(--muted); }
-.hits .none { padding: 8px 10px; color: var(--muted); }
-
-.prose { max-width: 760px; min-width: 0; }
-.prose h1 { font: 400 clamp(2rem, 4.5vw, 2.8rem)/1.1 var(--display); margin: 0 0 12px; letter-spacing: -0.015em; }
-.prose > .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 32px; }
-.prose h2 { font: 400 1.6rem/1.25 var(--display); margin: 48px 0 12px; scroll-margin-top: 80px; }
-.prose h3 { font-size: 1.1rem; margin: 32px 0 8px; scroll-margin-top: 80px; }
-.prose a { color: var(--primary); text-underline-offset: 3px; }
-.prose a:hover { text-decoration-thickness: 2px; }
-.prose :not(pre) > code { font-size: 0.88em; padding: 0.12em 0.36em; border-radius: var(--radius); background: color-mix(in oklab, var(--line) 60%, transparent); }
-.prose table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.93rem; display: block; overflow-x: auto; }
-.prose th, .prose td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.prose th { font-weight: 600; }
-.prose li { margin: 4px 0; }
-/* Tailwind's preflight zeroes what markdown relies on: given back inside the prose */
-.prose p, .prose ul, .prose ol, .prose blockquote { margin: 0 0 16px; }
-.prose ul { list-style: disc; padding-left: 1.5em; }
-.prose ol { list-style: decimal; padding-left: 1.5em; }
-.prose blockquote { padding-left: 16px; border-left: 3px solid var(--line); color: var(--muted); }
-.prose hr { margin: 32px 0; border-top: 1px solid var(--line); }
-
-.code { position: relative; margin: 20px 0; }
-.code pre { margin: 0; padding: 16px 18px; border-radius: var(--radius); overflow-x: auto; font-size: 0.86rem; line-height: 1.6; }
-.copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 3px 9px;
-  font: 0.72rem var(--mono);
-  color: #cfd6d2;
-  background: rgb(255 255 255 / 0.08);
-  border: 1px solid rgb(255 255 255 / 0.15);
-  border-radius: var(--radius);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.code:hover .copy, .copy:focus-visible { opacity: 1; }
-
-.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; }
-.pager a { flex: 1; max-width: 48%; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--ink); }
-.pager a:hover { border-color: var(--primary); }
-.pager .next { text-align: right; margin-left: auto; }
-.pager small { display: block; color: var(--muted); font-size: 0.78rem; }
-.edit { margin-top: 24px; font-size: 0.88rem; }
-.edit a { color: var(--muted); }
-.results { list-style: none; padding: 0; }
+.hit-section { font: 0.72rem var(--mono); color: var(--muted-foreground); text-transform: uppercase; align-self: center; }
+.hit-excerpt { grid-column: 1 / -1; font-size: 0.84rem; color: var(--muted-foreground); }
+.hits .none { padding: 8px 10px; color: var(--muted-foreground); }
+.results { list-style: none; padding: 0 !important; }
 .results li { padding: 14px 0; border-bottom: 1px solid var(--line); }
-.results small { color: var(--muted); font-family: var(--mono); text-transform: uppercase; font-size: 0.72rem; margin-left: 8px; }
-.results p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
-
-@media (max-width: 860px) {
-  .docs { grid-template-columns: 1fr; padding-top: 20px; }
-  .sidebar { position: static; max-height: none; }
-  .contents.wide { display: none; }
-  .contents.narrow { display: block; }
-}
+.results small { color: var(--muted-foreground); font-family: var(--mono); text-transform: uppercase; font-size: 0.72rem; margin-left: 8px; }
+.results p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 0.92rem; }
 
 /* --- examples ------------------------------------------------------------ */
 
 .example { margin: 24px 0; }
 .example-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.prose .button { display: inline-block; padding: 8px 16px; border-radius: var(--radius); background: var(--field); color: #fff; text-decoration: none; font-weight: 500; }
-.prose .button:hover { background: color-mix(in oklab, var(--field) 85%, var(--signal)); }
+.example .button { display: inline-block; padding: 8px 16px; border-radius: var(--radius); background: var(--field); color: #fff; text-decoration: none; font-weight: 500; }
+.example .button:hover { background: color-mix(in oklab, var(--field) 85%, var(--signal)); }
 .playground { margin-top: 8px; border: 1px solid var(--line); border-radius: var(--radius); }
 .playground summary { cursor: pointer; padding: 10px 14px; font-weight: 500; }
 .playground iframe { display: block; width: 100%; height: 640px; border: 0; border-top: 1px solid var(--line); }
-.prose .bench { display: table; }
-.prose .bench .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.prose .bench small { color: var(--muted); }
-.prose .bench code { font-size: 0.8em; }
-.bench-note { font-size: 0.85rem; color: var(--muted); }

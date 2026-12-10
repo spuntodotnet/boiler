@@ -1,16 +1,12 @@
-import { DocsNav } from './DocPage'
+import type { DocSnapshot } from '@spunto/boiler/docs'
+import { DocsFrame } from './DocPage'
 
-export function NotFoundPage() {
+export function NotFoundPage({ docs }: { docs: DocSnapshot | null }) {
   return (
-    <div className="docs">
-      <DocsNav />
-      <article className="prose">
-        <p className="kicker">404</p>
-        <h1>Nothing here</h1>
-        <p>
-          This page doesn’t exist. The <a href="/docs">docs</a> start here, and the search on the left finds the rest.
-        </p>
-      </article>
-    </div>
+    <DocsFrame docs={docs} kicker="404" title="Nothing here">
+      <p>
+        This page doesn’t exist. The <a href="/docs">docs</a> start here, and the search on the left finds the rest.
+      </p>
+    </DocsFrame>
   )
 }

@@ -19,8 +19,13 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   `@spunto/boiler/navigation`. Add, don't rename.
 - **Types are a feature.** `route()`'s response check and `hc` inference are tested by type tests
   (`packages/boiler/test`, `npm run typecheck`): a change that makes them `any` is a regression even if it compiles.
-- **The docs are part of the change.** A behaviour that changes or appears updates `site/content/docs/*.mdx`
-  (and `reference.mdx` for an export); `llms.txt` and the search read them.
+- **The docs are part of the change.** A behaviour that changes or appears updates the docs, written in **Spunto
+  CMS** — the list « Doc Boiler » (`BDOC`) of the workspace Work, https://cms.spunto.net — and served by
+  `@spunto/boiler/docs` (`site/src/docs.ts`): edit the page (and « Reference » for an export), **publish** it, then
+  `CMS_API_KEY=… npm run docs:snapshot -w boiler-site` and commit `site/content/docs.json`, the snapshot the site
+  serves without a key (dev, CI, the tests). A page's address, description and section are its properties `slug`
+  (`/` for /docs itself, `examples/store` under a parent), `description`, `section`. `llms.txt` and the search read
+  them. After `node scripts/bench.mjs --write`: `npm run docs:bench -w boiler-site` writes the numbers' tables.
 - **The home page changes here**, in `site/src/pages/HomePage.tsx`: JSX composed from the design system's
   landing-page kit (`@spunto/design-system/marketing`: `Hero`, `Band`, `Stats`, `FeatureGrid`, `Steps`, `Faq`,
   `CtaBand`; the 3D from `/three`), in English on `/` and French on `/fr`: its words in `site/src/home/copy.ts`, both
@@ -31,8 +36,9 @@ with Boiler itself). README.md says what is where. Public repository, MIT: write
   product's words and the family's products. The docs are in English only.
 - **SEO and shared links** (`site/src/seo.tsx`, `site/src/og.tsx`): every absolute address starts with `SITE_URL`
   (`site/src/origin.ts`), never with the request's host. Canonical, `hreflang`, Open Graph/X, JSON-LD and the sitemap
-  come from there; the Open Graph images are PNGs in `site/public/og/`, drawn by `OgCard` and captured by
-  `npm run og -w boiler-site` (after a change of a docs title or of the card). `site/test/seo.test.ts` checks every
+  come from there; the home's Open Graph images are PNGs in `site/public/og/`, drawn by `OgCard` and captured by
+  `npm run og -w boiler-site` (after a change of the card); a docs page's is drawn by the server from its title
+  (`/og/docs/<slug>.png`, `site/src/server/og-image.tsx`). `site/test/seo.test.ts` checks every
   public page on the build and on the static export (`dist/static`, written by every build of the site).
 - Comments say why, in English, in the voice of the existing code.
 
@@ -77,4 +83,6 @@ A second instance: another port (`PORT=3100 npx boiler start` in a built app, `n
 - **The site**: every push to `main` touching it → `.github/workflows/site.yml` pushes
   `europe-west1-docker.pkg.dev/mythic-emissary-382620/boiler/app:latest`; Spunto Cloud (org Hammerbot, project
   « Spunto Boiler », service `site`, port 8080, `/healthz`) is switched to it by the org's deployer within ~2 min
-  (coderhammer/work, `cloud-deployer/`). The site uses the workspace's package, not the npm one.
+  (coderhammer/work, `cloud-deployer/`). Its docs come from the CMS with the service's `CMS_API_KEY` (a viewer's key
+  of the workspace Work); without it, the snapshot of the commit. A page published in the CMS is on the site within
+  5 minutes, without a deploy. The site uses the workspace's package, not the npm one.

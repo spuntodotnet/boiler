@@ -27,7 +27,7 @@ export default app
 | `packages/create-boiler` | `npm create @spunto/boiler`, published as `@spunto/create-boiler`: the CLI (`src/`) and the app it copies (`template/`, a workspace built and typechecked with the others) |
 | `examples/` | example apps, one per use case, each runnable in StackBlitz from its docs page: `store` (a cart in a cookie, URL state), `dashboard` (streamed panels, server-drawn charts), `kanban` (server actions, drag and drop), `carnet` (a blog), `docs` (MDX, exported to static files) |
 | `scripts/bench.mjs` | the examples' numbers (`npm run bench`, `--write` for the docs: `site/content/bench.json`) |
-| `tests/e2e` | the browser tests (Playwright) and their fixture app |
+| `tests` | the browser tests (Playwright, `tests/e2e`) and their fixture app; those of a built app in Node (`*.test.mjs`: `boiler start`, stack traces, two builds in one process) |
 | `site` | https://boiler.spunto.net, built with Boiler: the home in English and French (`site/src/pages/HomePage.tsx`, composed from `@spunto/design-system/marketing`; its words in `site/src/home/copy.ts`, its figures and their sources in `site/src/home/facts.ts`), its SEO and Open Graph images (`site/src/seo.tsx`, `site/public/og/`), all checked by `site/test`, the docs (written in Spunto CMS, see below), the site's own API, `llms.txt` |
 
 ## Develop
@@ -66,4 +66,4 @@ are its properties `slug`, `description` and `section`; its sub-pages are its se
 
 A tag `v<version>` (the version of `packages/boiler/package.json` and of `packages/create-boiler/package.json`,
 kept equal) publishes `@spunto/boiler` and `@spunto/create-boiler` to npm
-(`.github/workflows/release.yml`, npm trusted publishing).
+(`.github/workflows/release.yml`, npm trusted publishing). What each version changes: `CHANGELOG.md`.

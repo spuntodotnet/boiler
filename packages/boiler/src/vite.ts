@@ -2,6 +2,7 @@
 // wired to the user's app.
 import react from '@vitejs/plugin-react'
 import rsc, { getPluginApi } from '@vitejs/plugin-rsc'
+import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,6 +47,7 @@ export type BoilerOptions = {
 }
 
 const APP_ID = 'virtual:spunto-boiler/app'
+const REQUIRE = /__vite_rsc_((?:server_|client_)?)require__/g
 const runtime = (file: string) => fileURLToPath(new URL(`./runtime/${file}`, import.meta.url))
 
 // The two transforms of plugin-rsc that warn SOURCEMAP_BROKEN at every build: they only change line 1 of what they
@@ -87,6 +89,7 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
   const allowedHosts = options.allowedHosts ?? ['.spunto.net']
   const reload = (options.reload ?? []).map((p) => p.replace(/\/+$/, '') || '/')
   let root = process.cwd()
+  const scope = randomBytes(4).toString('hex')
   return [
     {
       // Before plugin-rsc, which reads where each build goes in its own `config`.
@@ -147,6 +150,21 @@ export default function boiler(options: BoilerOptions = {}): PluginOption[] {
       },
       onLog(_level, log) {
         if (log.code === 'SOURCEMAP_BROKEN' && HARMLESS_SOURCEMAP_WARNINGS.includes(log.plugin!)) return false
+      },
+    },
+    {
+      // plugin-rsc's server builds find a client component (SSR) or a server action (a form posted without
+      // JavaScript) through functions on `globalThis`, `__vite_rsc_require__` and the two it dispatches to, set when
+      // each build's entries load: a second build in the process (`loadBuild()` twice) would replace the first one's,
+      // and the first would look its references up in the second (issue #40). Each build gets names of its own
+      // instead, `vite_rsc` swapped for eight characters drawn at build time: the same length, so the source maps
+      // stay right.
+      name: 'spunto-boiler:scope',
+      apply: 'build',
+      applyToEnvironment: (environment) => environment.name !== 'client',
+      transform: {
+        filter: { code: /__vite_rsc_/ },
+        handler: (code) => ({ code: code.replace(REQUIRE, `__${scope}_$1require__`), map: null }),
       },
     },
     {

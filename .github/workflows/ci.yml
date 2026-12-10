@@ -48,7 +48,7 @@ jobs:
           check localhost:3001/ 200
           check localhost:3001/articles/hono-and-rsc 200
           check localhost:3001/api/articles 200
-          curl -s localhost:3000/docs/api | grep -q '<title>API routes — Spunto Boiler</title>'
+          curl -s localhost:3000/docs/api > /tmp/api.html && grep -q '<title>API routes — Spunto Boiler</title>' /tmp/api.html
       - name: A new app
         run: bash packages/create-boiler/test/scaffold.sh
       - name: Chromium

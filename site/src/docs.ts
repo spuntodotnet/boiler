@@ -9,6 +9,9 @@ import { CMS_COLLECTION, CMS_URL, CMS_WORKSPACE } from './docs-config'
 const apiKey = process.env.CMS_API_KEY
 const fromCms = !!apiKey && process.env.DOCS_SOURCE !== 'snapshot'
 
+// said once, at the start: a production without its key serves the commit's docs, not the CMS's
+if (!fromCms) console.info('[docs] no CMS_API_KEY (or DOCS_SOURCE=snapshot): serving the snapshot content/docs.json')
+
 export const docs = createDocs({
   source: fromCms
     ? spuntoCms({ workspace: CMS_WORKSPACE, collection: CMS_COLLECTION, apiKey, url: CMS_URL })

@@ -174,6 +174,29 @@ describe('docsRoutes', () => {
     expect(hits.hits[0]!.href).toBe('/docs')
   })
 
+  it('serves a Buffer given to staticSource as its own bytes, not its pool', async () => {
+    const body = Buffer.from('PNG') // small: a view on Node's shared pool
+    const p = { ...page('a', 'Screens'), blocks: [{ id: 'i', type: 'image', indent: 0, fileId: 'f1' }] }
+    const res = await mounted(open({ source: staticSource([p], { f1: { type: 'image/png', body } }) })).request('/help/files/f1')
+    expect(await res.text()).toBe('PNG')
+  })
+
+  it('says its own pages in your words, and describes a page as you do', async () => {
+    const app = new Hono()
+    app.use(async (c, next) => {
+      c.setRenderer(async (_page, props) => c.json(props ?? {}, (props?.status ?? 200) as 200))
+      await next()
+    })
+    const docs = open({ source: staticSource([page('a', 'Démarrer')]) })
+    const labels = { notFound: 'Page introuvable', notFoundDescription: "Elle n'existe pas.", search: 'Recherche', docs: 'Documentation', unavailable: 'Pas encore.' }
+    app.route('/docs', docsRoutes(docs, { title: 'Acme', separator: ' — ', labels, description: (p) => `Tout sur ${p.title}.` }))
+    expect(await (await app.request('/docs/demarrer')).json()).toEqual({ title: 'Démarrer — Acme', description: 'Tout sur Démarrer.' })
+    const missing = await app.request('/docs/nope')
+    expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({ title: 'Page introuvable — Acme', description: "Elle n'existe pas.", status: 404 })
+    expect(await (await app.request('/docs/_search?q=x')).json()).toEqual({ title: 'Recherche — Acme' })
+  })
+
   it('serves the images of the pages, for a year', async () => {
     const png = new Uint8Array([137, 80, 78, 71])
     const p = { ...page('a', 'Screens'), blocks: [{ id: 'i', type: 'image', indent: 0, fileId: 'f1' }] }

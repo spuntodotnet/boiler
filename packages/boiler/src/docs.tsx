@@ -291,7 +291,8 @@ export function staticSource(pages: SourcePage[], files: Record<string, { type: 
     pages: async () => pages,
     file: async (id) => {
       const f = files[id]
-      return f ? { type: f.type, body: f.body instanceof Uint8Array ? f.body.slice().buffer : f.body } : null
+      // a copy of its bytes alone: a Node Buffer's slice() is a view, and its buffer may be the whole pool
+      return f ? { type: f.type, body: f.body instanceof Uint8Array ? new Uint8Array(f.body).buffer : f.body } : null
     },
   }
 }
@@ -710,7 +711,26 @@ export type DocsRoutesOptions = {
   separator?: string
   /** what draws the docs: a design system's, or a few of yours over the defaults */
   components?: Partial<DocsComponents>
+  /** the words of the pages the routes make themselves, in your docs' language: English by default */
+  labels?: Partial<DocsLabels>
+  /** a page's `<meta name="description">`: `docDescription(page)` by default */
+  description?: (page: DocPage) => string
 }
+
+/** The titles (and description) of the pages `docsRoutes()` makes itself, and its answer while the docs load. */
+export type DocsLabels = {
+  /** a slug without a page (and `/` when there are no pages) */
+  notFound: string
+  notFoundDescription?: string
+  /** the results of `/_search` without JavaScript: `${search}: ${query}` */
+  search: string
+  /** the title of `/` when there are no pages */
+  docs: string
+  /** the 503's text, before the first read */
+  unavailable: string
+}
+
+const LABELS: DocsLabels = { notFound: 'Page not found', search: 'Search', docs: 'Documentation', unavailable: 'The documentation is not loaded yet.' }
 
 /**
  * The docs as pages, to mount where they go: `app.route('/docs', docsRoutes(docs))`. A plain Hono; its pages
@@ -721,9 +741,12 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
   const app = new Hono()
   const c = { ...defaultComponents, ...options.components }
   const suffix = options.title ? `${options.separator ?? ' · '}${options.title}` : ''
+  const labels = { ...LABELS, ...options.labels }
+  const describe = options.description ?? docDescription
+  const notFound = { title: `${labels.notFound}${suffix}`, description: labels.notFoundDescription, status: 404 as const }
   // the path the sub-app is mounted at, from the request: the same routes can be mounted twice
   const baseOf = (path: string, rest: string) => path.slice(0, path.length - rest.length).replace(/\/+$/, '')
-  const unavailable = (ctx: Context) => ctx.text('The documentation is not loaded yet.', 503, { 'retry-after': '10' })
+  const unavailable = (ctx: Context) => ctx.text(labels.unavailable, 503, { 'retry-after': '10' })
   const view = (snapshot: DocSnapshot, page: DocPage | null, base: string) => docView(snapshot, page, base, { title: options.title })
 
   const file = async (ctx: Context, id: string) => {
@@ -748,12 +771,12 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
         {!hits.length && <li>Nothing found.</li>}
       </ul>
     )
-    const page: DocPage = { id: '_search', slug: '_search', title: `Search: ${q}`, icon: null, updatedAt: null, description: null, section: null, blocks: [] }
-    return ctx.render(<c.Page view={{ ...view(snapshot, null, base), page }} body={results} />, { title: `Search${suffix}` })
+    const page: DocPage = { id: '_search', slug: '_search', title: `${labels.search}: ${q}`, icon: null, updatedAt: null, description: null, section: null, blocks: [] }
+    return ctx.render(<c.Page view={{ ...view(snapshot, null, base), page }} body={results} />, { title: `${labels.search}${suffix}` })
   })
   const render = (ctx: Context, snapshot: DocSnapshot, page: DocPage, base: string) => {
     const v = view(snapshot, page, base)
-    return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: docDescription(page) })
+    return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: describe(page) })
   }
   app.get('/', async (ctx) => {
     const snapshot = await docs.current()
@@ -763,7 +786,7 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
     const home = snapshot.pages.get('')
     if (home) return render(ctx, snapshot, home, base)
     const first = snapshot.pages.keys().next().value
-    return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Documentation${suffix}`, status: 404 })
+    return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { ...notFound, title: `${labels.docs}${suffix}` })
   })
   // a slug may be a path: `examples/store`
   app.get('/:slug{.+}', async (ctx) => {
@@ -778,7 +801,7 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
     if (page) return render(ctx, snapshot, page, base)
     const renamed = docs.renamed(slug)
     if (renamed !== null) return ctx.redirect(docHref(base, { slug: renamed }), 301)
-    return ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Page not found${suffix}`, status: 404 })
+    return ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, notFound)
   })
   return app
 }

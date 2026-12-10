@@ -1,5 +1,6 @@
+import type { DocPage } from '@spunto/boiler/docs'
 import { NPM_URL, promise, promiseFr, REPO_URL, SITE_URL } from './brand'
-import { pageBySlug, pages } from './docs'
+import { docs, hrefOf, pageAt, pagesOf } from './docs'
 import { type Locale, LOCALES, localeOf, translationsOf } from './i18n'
 import { OG_SIZE, ogImage } from './og'
 
@@ -11,10 +12,10 @@ import { OG_SIZE, ogImage } from './og'
 
 export type PageKind = 'home' | 'doc' | 'search' | 'other'
 
-/** What kind of page a path is: one of the site's, or anything else (a 404). */
-export function kindOf(path: string): PageKind {
+/** What kind of page a path is: one of the site's, or anything else (a 404). `page`: the page of the docs it is. */
+export function kindOf(path: string, page?: DocPage): PageKind {
   if (translationsOf(path)) return 'home'
-  if (path === '/docs' || (path.startsWith('/docs/') && pageBySlug.has(path.slice('/docs/'.length)))) return 'doc'
+  if (page) return 'doc'
   if (path === '/search') return 'search'
   return 'other'
 }
@@ -22,12 +23,12 @@ export function kindOf(path: string): PageKind {
 const url = (path: string) => SITE_URL + path
 
 /** The other versions of a page, for `hreflang`: both languages where the page has both, its own otherwise. */
-export function alternatesOf(path: string): { hreflang: string; href: string }[] {
+export function alternatesOf(path: string, page?: DocPage): { hreflang: string; href: string }[] {
   const translations = translationsOf(path)
   if (translations)
     return [...LOCALES.map((l) => ({ hreflang: l, href: url(translations[l]) })), { hreflang: 'x-default', href: url(translations.en) }]
   // the docs: in English only for now — said, with the page as its own default
-  if (kindOf(path) === 'doc') return [{ hreflang: 'en', href: url(path) }, { hreflang: 'x-default', href: url(path) }]
+  if (kindOf(path, page) === 'doc') return [{ hreflang: 'en', href: url(path) }, { hreflang: 'x-default', href: url(path) }]
   return []
 }
 
@@ -43,8 +44,8 @@ const SOFTWARE_ID = `${SITE_URL}/#software`
 const WEBSITE_ID = `${SITE_URL}/#website`
 
 /** The page as structured data (schema.org, JSON-LD): Spunto, Boiler as source code, and a docs page as an article. */
-function structuredData(path: string, locale: Locale, title: string, description: string | undefined) {
-  const kind = kindOf(path)
+function structuredData(path: string, locale: Locale, description: string | undefined, page?: DocPage) {
+  const kind = kindOf(path, page)
   const graph: object[] = [ORGANIZATION]
   if (kind === 'home')
     graph.push(
@@ -70,14 +71,16 @@ function structuredData(path: string, locale: Locale, title: string, description
         author: { '@id': ORGANIZATION['@id'] },
       },
     )
-  if (kind === 'doc')
+  if (page)
     graph.push({
       '@type': 'TechArticle',
-      headline: title.replace(/ — Spunto Boiler$/, ''),
+      headline: page.title,
       description,
       url: url(path),
       inLanguage: 'en',
-      image: url(ogImage(path).file),
+      image: url(ogImage(path, page).file),
+      // when it was last published in the CMS
+      ...(page.updatedAt && { dateModified: page.updatedAt }),
       isPartOf: { '@type': 'WebSite', '@id': WEBSITE_ID, name: 'Spunto Boiler', url: url('/') },
       about: { '@type': 'SoftwareSourceCode', '@id': SOFTWARE_ID, name: 'Spunto Boiler', codeRepository: REPO_URL },
       publisher: { '@id': ORGANIZATION['@id'] },
@@ -87,16 +90,17 @@ function structuredData(path: string, locale: Locale, title: string, description
 }
 
 /** The <head> of a page, past its title and description (`Meta`): canonical, hreflang, Open Graph, X, JSON-LD. */
-export function SeoHead({ path, title, description }: { path: string; title: string; description?: string }) {
-  const kind = kindOf(path)
+export async function SeoHead({ path, description }: { path: string; description?: string }) {
+  const page = pageAt(await docs.current(), path)
+  const kind = kindOf(path, page)
   const locale = localeOf(path)
-  const image = ogImage(path)
+  const image = ogImage(path, page)
   return (
     <>
       {/* the search's results and a 404 aren't pages to index; the search page still has its address */}
       {kind === 'search' || kind === 'other' ? <meta name="robots" content="noindex" /> : null}
       {kind !== 'other' && <link rel="canonical" href={url(path)} />}
-      {alternatesOf(path).map((a) => (
+      {alternatesOf(path, page).map((a) => (
         <link key={a.hreflang} rel="alternate" hrefLang={a.hreflang} href={a.href} />
       ))}
       <meta property="og:site_name" content="Spunto Boiler" />
@@ -110,26 +114,29 @@ export function SeoHead({ path, title, description }: { path: string; title: str
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:image" content={url(image.file)} />
       <meta name="twitter:image:alt" content={image.alt} />
-      {kind !== 'other' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(path, locale, title, description) }} />}
+      {kind !== 'other' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(path, locale, description, page) }} />}
     </>
   )
 }
 
-/** /sitemap.xml: every page to index, the home's two languages with their alternates (`xhtml:link`). */
-export function sitemap() {
-  const entry = (path: string) => {
+/** /sitemap.xml: every page to index — the home's two languages with their alternates (`xhtml:link`), the docs. */
+export async function sitemap() {
+  const snapshot = await docs.current()
+  const entry = (path: string, lastmod?: string | null) => {
     const alternates = translationsOf(path) ? alternatesOf(path) : []
     return [
       '  <url>',
       `    <loc>${url(path)}</loc>`,
+      // a page of the docs: when it was last published
+      ...(lastmod ? [`    <lastmod>${lastmod.slice(0, 10)}</lastmod>`] : []),
       ...alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`),
       '  </url>',
     ].join('\n')
   }
-  const paths = ['/', '/fr', ...pages.map((p) => p.href)]
+  const entries = [entry('/'), entry('/fr'), ...(snapshot ? pagesOf(snapshot).map((p) => entry(hrefOf(p), p.updatedAt)) : [])]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${paths.map(entry).join('\n')}
+${entries.join('\n')}
 </urlset>
 `
 }

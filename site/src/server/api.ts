@@ -1,8 +1,9 @@
 // This site's own API, built with @spunto/boiler/api: the docs pages and their
 // search. The search box of the docs calls it with Hono's typed client.
-import { docs, route, z } from '@spunto/boiler/api'
+import { docs as apiDocs, route, z } from '@spunto/boiler/api'
 import { Hono } from 'hono'
-import { pages, search } from '../docs'
+import { docDescription } from '@spunto/boiler/docs'
+import { docs, hrefOf, pagesOf, search, sectionOf } from '../docs'
 
 const PageSummary = z
   .object({
@@ -27,7 +28,11 @@ export const api = new Hono()
     '/pages',
     route(
       { summary: 'List the docs pages', tags: ['Docs'], responses: { 200: PageSummary.array() } },
-      (c) => c.json(pages.map(({ title, description, section, href }) => ({ title, description, section, href })), 200),
+      async (c) => {
+        const snapshot = await docs.current()
+        const pages = snapshot ? pagesOf(snapshot) : []
+        return c.json(pages.map((p) => ({ title: p.title, description: docDescription(p), section: sectionOf(snapshot!, p) ?? '', href: hrefOf(p) })), 200)
+      },
     ),
   )
   .get(
@@ -42,11 +47,14 @@ export const api = new Hono()
         }),
         responses: { 200: SearchHit.array() },
       },
-      (c) => c.json(search(c.req.valid('query').q ?? ''), 200),
+      async (c) => {
+        const snapshot = await docs.current()
+        return c.json(snapshot ? search(snapshot, c.req.valid('query').q ?? '') : [], 200)
+      },
     ),
   )
 
-docs(api, {
+apiDocs(api, {
   title: 'Spunto Boiler — this site’s API',
   description: 'The API of boiler.spunto.net itself, written with `@spunto/boiler/api`: Zod-validated routes, this document generated from them.',
 })

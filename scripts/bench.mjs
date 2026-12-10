@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The examples' numbers, for the docs (site/content/bench.json, drawn by the
-// examples' pages): for each app, its build time; for each page, what the
+// The examples' numbers, for the docs (site/content/bench.json, written into
+// the examples' pages in Spunto CMS by site/scripts/docs-bench.ts): for each app, its build time; for each page, what the
 // browser downloads (HTML, JavaScript, CSS: raw and gzipped), the time to the
 // first byte and to the last, and the requests per second one Node process
 // serves. Run on the production build (`boiler start`), on this machine.

@@ -29,7 +29,20 @@ export type DocBlock = {
 }
 
 /** A page as a source gives it: its sub-pages under it, in order. */
-export type SourcePage = { id: string; title: string; icon?: string | null; updatedAt?: string; blocks: DocBlock[]; children?: SourcePage[] }
+export type SourcePage = {
+  id: string
+  title: string
+  icon?: string | null
+  updatedAt?: string
+  blocks: DocBlock[]
+  children?: SourcePage[]
+  /** its address under the docs, when not its title's: `examples/store` (nested), `/` (the docs' own address) */
+  slug?: string | null
+  /** its `<meta name="description">` and the line under its title; the beginning of its text otherwise */
+  description?: string | null
+  /** the group of the tree a page of the first level is listed under (`Guides`): consecutive pages share it */
+  section?: string | null
+}
 
 /** Where the pages come from: `spuntoCms()`, `staticSource()`, or yours. */
 export type DocsSource = {
@@ -41,8 +54,18 @@ export type DocsSource = {
   file(id: string): Promise<{ type: string; body: ArrayBuffer } | null>
 }
 
-export type DocPage = { id: string; slug: string; title: string; icon: string | null; updatedAt: string | null; blocks: DocBlock[] }
-export type DocNode = { id: string; slug: string; title: string; icon: string | null; children: DocNode[] }
+/** `slug`: empty for the page served at the docs' own address */
+export type DocPage = {
+  id: string
+  slug: string
+  title: string
+  icon: string | null
+  updatedAt: string | null
+  description: string | null
+  section: string | null
+  blocks: DocBlock[]
+}
+export type DocNode = { id: string; slug: string; title: string; icon: string | null; section: string | null; children: DocNode[] }
 
 /** What a read of the source kept: what every visit reads. */
 export type DocSnapshot = {
@@ -82,6 +105,17 @@ export function slugify(text: string): string {
   )
 }
 
+/** A slug given by the source: each part of a path slugified, `/` alone the docs' own address (`''`). */
+const slugOfPath = (path: string) => path.split('/').filter((s) => s.trim()).map(slugify).join('/')
+
+/**
+ * A heading's anchor, as GitHub and MDX (`rehype-slug`) write it: lower case, punctuation dropped, spaces as `-`.
+ * A page moved from Markdown keeps the links to its sections.
+ */
+export function anchorOf(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-')
+}
+
 const plain = (text?: DocSpan[]) => (text ?? []).map((s) => s.text).join('')
 const IMAGE = /^image\/(png|jpeg|gif|webp|avif|svg\+xml)$/
 
@@ -90,12 +124,14 @@ async function read(source: DocsSource): Promise<DocSnapshot> {
   const slugs = new Map<string, string>()
   const walk = (list: SourcePage[]): DocNode[] =>
     list.map((p) => {
-      let slug = slugify(p.title)
-      for (let k = 2; pages.has(slug); k++) slug = `${slugify(p.title)}-${k}`
-      const icon = p.icon ?? null
-      pages.set(slug, { id: p.id, slug, title: p.title, icon, updatedAt: p.updatedAt ?? null, blocks: p.blocks })
+      const wanted = p.slug?.trim() ? slugOfPath(p.slug) : slugify(p.title)
+      let slug = wanted
+      for (let k = 2; pages.has(slug); k++) slug = `${wanted || 'page'}-${k}`
+      const [icon, section] = [p.icon ?? null, p.section?.trim() || null]
+      const description = p.description?.trim() || null
+      pages.set(slug, { id: p.id, slug, title: p.title, icon, updatedAt: p.updatedAt ?? null, description, section, blocks: p.blocks })
       slugs.set(p.id, slug)
-      return { id: p.id, slug, title: p.title, icon, children: walk(p.children ?? []) }
+      return { id: p.id, slug, title: p.title, icon, section, children: walk(p.children ?? []) }
     })
   const tree = walk(await source.pages())
   const files = new Map<string, { type: string; body: Uint8Array }>()
@@ -163,8 +199,9 @@ export function createDocs(options: DocsOptions): Docs {
     },
     renamed(slug) {
       const id = loop.renamed.get(slug)
-      const now = id && loop.snapshot?.slugs.get(id)
-      return now && now !== slug ? now : null
+      const now = id ? loop.snapshot?.slugs.get(id) : undefined
+      // `''`: renamed to the docs' own address
+      return now !== undefined && now !== slug ? now : null
     },
     refresh,
     stop() {
@@ -183,6 +220,12 @@ export type SpuntoCmsOptions = {
   apiKey: string
   /** `https://cms.spunto.net/api` by default */
   url?: string
+  /**
+   * The properties of the list (their keys) that give a page its address, its description and its section; a
+   * page whose property is empty gets the default (its title's slug, the beginning of its text, no section).
+   * `slug`, `description` and `section` by default.
+   */
+  properties?: { slug?: string; description?: string; section?: string }
 }
 
 /** The published pages of a list of Spunto CMS: a draft stays in the CMS, a page not published hides its sub-pages. */
@@ -197,7 +240,10 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
     return res.json() as Promise<T>
   }
   type Row = { id: string; hasChildren: boolean }
-  type Item = { id: string; title: string; icon: string | null; updatedAt: string; blocks: { blocks: DocBlock[] } }
+  type Item = { id: string; title: string; icon: string | null; updatedAt: string; properties?: Record<string, unknown>; blocks: { blocks: DocBlock[] } }
+  const keys = { slug: 'slug', description: 'description', section: 'section', ...options.properties }
+  // a text or a select is a string; anything else isn't one of these
+  const text = (item: Item, key: string) => (typeof item.properties?.[key] === 'string' ? (item.properties[key] as string) : null)
   async function level(parentId?: string): Promise<SourcePage[]> {
     const out: SourcePage[] = []
     let cursor: string | null = null
@@ -210,7 +256,17 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
         const item = items[i]
         if (!item) continue // not published
         const children = row.hasChildren ? await level(row.id) : []
-        out.push({ id: item.id, title: item.title, icon: item.icon, updatedAt: item.updatedAt, blocks: item.blocks?.blocks ?? [], children })
+        out.push({
+          id: item.id,
+          title: item.title,
+          icon: item.icon,
+          updatedAt: item.updatedAt,
+          slug: text(item, keys.slug),
+          description: text(item, keys.description),
+          section: text(item, keys.section),
+          blocks: item.blocks?.blocks ?? [],
+          children,
+        })
       }
       cursor = r.nextCursor
     } while (cursor)
@@ -262,6 +318,8 @@ export type DocView = {
   next: DocNode | null
   /** `docsRoutes()`'s `title`: your product's name */
   title?: string
+  /** where a page of the docs is served: `${base}/<slug>`, or `base` for the page at the docs' own address */
+  href(page: { slug: string }): string
 }
 
 const flatten = (nodes: DocNode[]): DocNode[] => nodes.flatMap((n) => [n, ...flatten(n.children)])
@@ -271,12 +329,27 @@ function headingsOf(blocks: DocBlock[]): DocHeading[] {
   return blocks
     .filter((b) => b.type === 'heading')
     .map((b) => {
-      let anchor = slugify(plain(b.text))
-      for (let k = 2; used.has(anchor); k++) anchor = `${slugify(plain(b.text))}-${k}`
+      // the second « Plans » is `plans-1`, as on GitHub
+      let anchor = anchorOf(plain(b.text))
+      for (let k = 1; used.has(anchor); k++) anchor = `${anchorOf(plain(b.text))}-${k}`
       used.add(anchor)
       return { id: b.id, anchor, text: plain(b.text), level: b.level ?? 1 }
     })
 }
+
+/** The first level of the tree in its sections: consecutive pages of the same `section` (or of none) together. */
+export function docSections(tree: DocNode[]): { title: string | null; nodes: DocNode[] }[] {
+  const out: { title: string | null; nodes: DocNode[] }[] = []
+  for (const n of tree) {
+    const last = out[out.length - 1]
+    if (last && last.title === n.section) last.nodes.push(n)
+    else out.push({ title: n.section, nodes: [n] })
+  }
+  return out
+}
+
+/** Where a page is served under `base`: the page whose slug is empty at `base` itself. */
+export const docHref = (base: string, page: { slug: string }) => (page.slug ? `${base}/${page.slug}` : base || '/')
 
 /** The view of a page (`null`: not found), for a page of your own that draws the docs with `DocBody`. */
 export function docView(docs: DocSnapshot, page: DocPage | null, base: string, options: { files?: string; title?: string } = {}): DocView {
@@ -300,11 +373,13 @@ export function docView(docs: DocSnapshot, page: DocPage | null, base: string, o
     prev: i > 0 ? all[i - 1]! : null,
     next: i >= 0 && i < all.length - 1 ? all[i + 1]! : null,
     title: options.title,
+    href: (p) => docHref(base, p),
   }
 }
 
-/** The page's description (`<meta name="description">`): the beginning of its first paragraphs. */
+/** The page's description (`<meta name="description">`): the source's, or the beginning of its first paragraphs. */
 export function docDescription(page: DocPage, max = 160): string {
+  if (page.description) return page.description
   const text = page.blocks.filter((b) => b.type === 'paragraph').map((b) => plain(b.text)).join(' ').replace(/\s+/g, ' ').trim()
   return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text
 }
@@ -398,7 +473,7 @@ function Spans({ text, ctx }: { text?: DocSpan[]; ctx: Ctx }) {
     if (s.italic) node = <em>{node}</em>
     if (s.strike) node = <s>{node}</s>
     const page = s.mention ? ctx.nodes.get(s.mention) : undefined
-    if (page) node = <c.Link href={`${ctx.view.base}/${page.slug}`} page={page}>{node}</c.Link>
+    if (page) node = <c.Link href={ctx.view.href(page)} page={page}>{node}</c.Link>
     else if (s.link && SAFE_URL.test(s.link)) node = <c.Link href={s.link}>{node}</c.Link>
     return <Fragment key={i}>{node}</Fragment>
   })
@@ -491,16 +566,16 @@ export function DocBody({ view, components }: { view: DocView; components?: Part
 
 // ── The defaults: plain HTML, readable as it is ───────────────────────────────────────────────────────────────
 
-function Tree({ nodes, base, current }: { nodes: DocNode[]; base: string; current?: string }) {
+function Tree({ nodes, view }: { nodes: DocNode[]; view: DocView }) {
   return (
     <ul>
       {nodes.map((n) => (
         <li key={n.id}>
-          <a href={`${base}/${n.slug}`} aria-current={n.slug === current ? 'page' : undefined}>
+          <a href={view.href(n)} aria-current={n.id === view.page?.id ? 'page' : undefined}>
             {n.icon && <span className="icon">{n.icon} </span>}
             {n.title}
           </a>
-          {n.children.length > 0 && <Tree nodes={n.children} base={base} current={current} />}
+          {n.children.length > 0 && <Tree nodes={n.children} view={view} />}
         </li>
       ))}
     </ul>
@@ -516,17 +591,23 @@ function DefaultPage({ view, body }: { view: DocView; body: ReactNode }) {
         <form action={`${base}/_search`} role="search">
           <input type="search" name="q" placeholder="Search" aria-label="Search the docs" />
         </form>
-        <Tree nodes={view.docs.tree} base={base} current={page?.slug} />
+        {docSections(view.docs.tree).map((s, i) => (
+          <Fragment key={i}>
+            {s.title && <p className="boiler-docs-section">{s.title}</p>}
+            <Tree nodes={s.nodes} view={view} />
+          </Fragment>
+        ))}
       </nav>
       <article className="boiler-docs-article">
         {page ? (
           <>
             <h1>{page.icon && <span className="icon">{page.icon} </span>}{page.title}</h1>
+            {page.description && <p className="boiler-docs-lede">{page.description}</p>}
             {body}
             {(prev || next) && (
               <nav className="boiler-docs-pager" aria-label="Previous and next">
-                {prev ? <a href={`${base}/${prev.slug}`} rel="prev">← {prev.title}</a> : <span />}
-                {next && <a href={`${base}/${next.slug}`} rel="next">{next.title} →</a>}
+                {prev ? <a href={view.href(prev)} rel="prev">← {prev.title}</a> : <span />}
+                {next && <a href={view.href(next)} rel="next">{next.title} →</a>}
               </nav>
             )}
           </>
@@ -587,6 +668,8 @@ const CSS = `
 .boiler-docs a{color:var(--docs-accent,#2563eb)}
 .boiler-docs-tree ul,.boiler-docs-toc ul{list-style:none;margin:0;padding:0}
 .boiler-docs-tree ul ul{padding-left:1rem}
+.boiler-docs-section{margin:1.2rem 0 .3rem;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--docs-muted,#6b7280)}
+.boiler-docs-lede{font-size:1.1rem;color:var(--docs-muted,#6b7280)}
 .boiler-docs-tree input{width:100%;box-sizing:border-box;margin-bottom:1rem;padding:.4rem .6rem;border:1px solid var(--docs-border,#e5e7eb);border-radius:.4rem;font:inherit}
 .boiler-docs-tree a,.boiler-docs-toc a{display:block;padding:.2rem 0;color:inherit;text-decoration:none;opacity:.75}
 .boiler-docs-tree a[aria-current=page]{opacity:1;font-weight:600;color:var(--docs-accent,#2563eb)}
@@ -623,6 +706,8 @@ const CSS = `
 export type DocsRoutesOptions = {
   /** after the page's title in `<title>`: your product's name */
   title?: string
+  /** between the page's title and `title`: ` · ` by default */
+  separator?: string
   /** what draws the docs: a design system's, or a few of yours over the defaults */
   components?: Partial<DocsComponents>
 }
@@ -635,24 +720,24 @@ export type DocsRoutesOptions = {
 export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
   const app = new Hono()
   const c = { ...defaultComponents, ...options.components }
-  const suffix = options.title ? ` · ${options.title}` : ''
+  const suffix = options.title ? `${options.separator ?? ' · '}${options.title}` : ''
   // the path the sub-app is mounted at, from the request: the same routes can be mounted twice
   const baseOf = (path: string, rest: string) => path.slice(0, path.length - rest.length).replace(/\/+$/, '')
   const unavailable = (ctx: Context) => ctx.text('The documentation is not loaded yet.', 503, { 'retry-after': '10' })
   const view = (snapshot: DocSnapshot, page: DocPage | null, base: string) => docView(snapshot, page, base, { title: options.title })
 
-  app.get('/files/:id', async (ctx) => {
-    const file = (await docs.current())?.files.get(ctx.req.param('id'))
-    if (!file) return ctx.notFound()
+  const file = async (ctx: Context, id: string) => {
+    const f = (await docs.current())?.files.get(id)
+    if (!f) return ctx.notFound()
     // an attachment's id names its content: it never changes
-    return ctx.body(file.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': file.type, 'cache-control': 'public, max-age=31536000, immutable' })
-  })
+    return ctx.body(f.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': f.type, 'cache-control': 'public, max-age=31536000, immutable' })
+  }
   app.get('/_search', async (ctx) => {
     const snapshot = await docs.current()
     if (!snapshot) return unavailable(ctx)
     const base = baseOf(ctx.req.path, '/_search')
     const q = ctx.req.query('q') ?? ''
-    const hits = searchDocs(snapshot, q, Number(ctx.req.query('limit')) || 8).map((h) => ({ ...h, href: `${base}/${h.slug}${h.anchor ? `#${h.anchor}` : ''}` }))
+    const hits = searchDocs(snapshot, q, Number(ctx.req.query('limit')) || 8).map((h) => ({ ...h, href: `${docHref(base, h)}${h.anchor ? `#${h.anchor}` : ''}` }))
     // a search box's fetch asks for JSON; the default page's form, without JavaScript, gets a page of results
     if (ctx.req.header('accept')?.includes('application/json')) return ctx.json({ hits })
     const results = (
@@ -663,28 +748,36 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
         {!hits.length && <li>Nothing found.</li>}
       </ul>
     )
-    const page: DocPage = { id: '_search', slug: '_search', title: `Search: ${q}`, icon: null, updatedAt: null, blocks: [] }
+    const page: DocPage = { id: '_search', slug: '_search', title: `Search: ${q}`, icon: null, updatedAt: null, description: null, section: null, blocks: [] }
     return ctx.render(<c.Page view={{ ...view(snapshot, null, base), page }} body={results} />, { title: `Search${suffix}` })
   })
+  const render = (ctx: Context, snapshot: DocSnapshot, page: DocPage, base: string) => {
+    const v = view(snapshot, page, base)
+    return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: docDescription(page) })
+  }
   app.get('/', async (ctx) => {
     const snapshot = await docs.current()
     if (!snapshot) return unavailable(ctx)
-    const first = snapshot.pages.keys().next().value
     const base = baseOf(ctx.req.path, '')
+    // the page whose slug is empty is served here; otherwise the first page is
+    const home = snapshot.pages.get('')
+    if (home) return render(ctx, snapshot, home, base)
+    const first = snapshot.pages.keys().next().value
     return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Documentation${suffix}`, status: 404 })
   })
-  app.get('/:slug', async (ctx) => {
+  // a slug may be a path: `examples/store`
+  app.get('/:slug{.+}', async (ctx) => {
+    const slug = ctx.req.param('slug')
+    // the images, on this route rather than one of their own: a static export of docs without images has no
+    // pattern left without pages
+    if (slug.startsWith('files/')) return file(ctx, slug.slice('files/'.length))
     const snapshot = await docs.current()
     if (!snapshot) return unavailable(ctx)
-    const slug = ctx.req.param('slug')
     const base = baseOf(ctx.req.path, `/${slug}`)
     const page = snapshot.pages.get(slug)
-    if (page) {
-      const v = view(snapshot, page, base)
-      return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: docDescription(page) })
-    }
+    if (page) return render(ctx, snapshot, page, base)
     const renamed = docs.renamed(slug)
-    if (renamed) return ctx.redirect(`${base}/${renamed}`, 301)
+    if (renamed !== null) return ctx.redirect(docHref(base, { slug: renamed }), 301)
     return ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { title: `Page not found${suffix}`, status: 404 })
   })
   return app

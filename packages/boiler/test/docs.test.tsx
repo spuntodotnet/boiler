@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createDocs, DocBody, type Docs, type DocsSource, docsRoutes, docView, searchDocs, type SourcePage, slugify, staticSource } from '../src/docs'
+import { anchorOf, createDocs, DocBody, type Docs, type DocsSource, docSections, docsRoutes, docView, searchDocs, type SourcePage, slugify, spuntoCms, staticSource } from '../src/docs'
 
 const page = (id: string, title: string, children: SourcePage[] = []): SourcePage => ({
   id,
@@ -85,6 +85,55 @@ describe('createDocs', () => {
     expect([...(await docs.current())!.pages.keys()]).toEqual(['logs', 'logs-2', 'evenements-co'])
     expect(slugify('  ')).toBe('page')
   })
+
+  it('takes the slug, the description and the section the source gives', async () => {
+    const tree: SourcePage[] = [
+      { ...page('a', 'Introduction'), slug: '/', section: 'Start', description: 'What it is.' },
+      { ...page('b', 'Examples', [{ ...page('c', 'Store'), slug: 'examples/Store' }]), section: 'Start' },
+      { ...page('d', 'API routes'), slug: ' api ', section: 'Guides' },
+      page('e', 'FAQ'),
+    ]
+    const s = (await open({ source: staticSource(tree) }).current())!
+    expect([...s.pages.keys()]).toEqual(['', 'examples', 'examples/store', 'api', 'faq'])
+    expect(s.pages.get('')).toMatchObject({ title: 'Introduction', description: 'What it is.', section: 'Start' })
+    expect(docSections(s.tree).map((g) => [g.title, g.nodes.map((n) => n.slug)])).toEqual([
+      ['Start', ['', 'examples']],
+      ['Guides', ['api']],
+      [null, ['faq']],
+    ])
+  })
+})
+
+describe('spuntoCms', () => {
+  it('reads the published pages, their sub-pages and their properties', async () => {
+    const item = (id: string, title: string, properties: Record<string, unknown>) => ({ id, title, icon: null, updatedAt: '2026-12-10T00:00:00Z', properties, blocks: { blocks: [] } })
+    const responses: Record<string, unknown> = {
+      '/collections/col/pages?limit=200': { rows: [{ id: 'a', hasChildren: true }, { id: 'draft', hasChildren: false }], nextCursor: null },
+      '/collections/col/pages?limit=200&parentId=a': { rows: [{ id: 'b', hasChildren: false }], nextCursor: null },
+      '/items/a?version=published': item('a', 'Examples', { slug: 'examples', summary: 'Five apps.', section: 'Start' }),
+      '/items/b?version=published': item('b', 'Store', { slug: 'examples/store', summary: 3 }),
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const path = String(url).replace('https://cms.test/api/workspaces/ws', '')
+      return path in responses ? Response.json(responses[path]) : new Response('Not found', { status: 404 })
+    })
+    const source = spuntoCms({ workspace: 'ws', collection: 'col', apiKey: 'k', url: 'https://cms.test/api/', properties: { description: 'summary' } })
+    const [examples, ...rest] = await source.pages()
+    expect(rest).toEqual([]) // the draft isn't published
+    expect(examples).toMatchObject({ title: 'Examples', slug: 'examples', description: 'Five apps.', section: 'Start' })
+    // a property that isn't text is ignored
+    expect(examples!.children![0]).toMatchObject({ title: 'Store', slug: 'examples/store', description: null, section: null })
+  })
+})
+
+describe('anchorOf', () => {
+  it('writes anchors as GitHub and MDX do', () => {
+    expect(anchorOf("What's missing?")).toBe('whats-missing')
+    expect(anchorOf('c.render(page, props?)')).toBe('crenderpage-props')
+    expect(anchorOf('route(spec, handler) / route(spec)')).toBe('routespec-handler--routespec')
+    expect(anchorOf('NODE_ENV')).toBe('node_env')
+    expect(anchorOf('Évènements')).toBe('évènements')
+  })
 })
 
 describe('docsRoutes', () => {
@@ -109,6 +158,20 @@ describe('docsRoutes', () => {
     const billing = await app.request('/help/billing')
     expect(await billing.json()).toEqual({ title: 'Billing · Acme', description: 'About Billing.' })
     expect((await app.request('/help/nope')).status).toBe(404)
+  })
+
+  it('serves the page whose slug is empty at the docs\' address, and slugs that are paths', async () => {
+    const tree: SourcePage[] = [{ ...page('a', 'Introduction'), slug: '/' }, page('b', 'Examples', [{ ...page('c', 'Store'), slug: 'examples/store', description: 'A cart.' }])]
+    const app = new Hono()
+    app.use(async (c, next) => {
+      c.setRenderer(async (_page, props) => c.json(props ?? {}, (props?.status ?? 200) as 200))
+      await next()
+    })
+    app.route('/docs', docsRoutes(open({ source: staticSource(tree) }), { title: 'Acme', separator: ' — ' }))
+    expect(await (await app.request('/docs')).json()).toEqual({ title: 'Introduction — Acme', description: 'About Introduction.' })
+    expect(await (await app.request('/docs/examples/store')).json()).toEqual({ title: 'Store — Acme', description: 'A cart.' })
+    const hits = (await (await app.request('/docs/_search?q=introduction', { headers: { accept: 'application/json' } })).json()) as { hits: { href: string }[] }
+    expect(hits.hits[0]!.href).toBe('/docs')
   })
 
   it('serves the images of the pages, for a year', async () => {
@@ -162,7 +225,7 @@ describe('the view of a page', () => {
     expect(invoices.breadcrumbs.map((n) => n.slug)).toEqual(['billing'])
     expect([invoices.prev?.slug, invoices.next?.slug]).toEqual(['billing', 'refunds'])
     const billing = docView(snapshot, snapshot.pages.get('billing')!, '/docs')
-    expect(billing.headings.map((h) => h.anchor)).toEqual(['plans', 'plans-2'])
+    expect(billing.headings.map((h) => h.anchor)).toEqual(['plans', 'plans-1'])
     expect(billing.files).toBe('/docs/files')
   })
 
@@ -173,7 +236,7 @@ describe('the view of a page', () => {
       <DocBody view={view} components={{ Code: ({ code, language }) => <pre data-highlighted={language}>{code}</pre> }} />,
     )
     expect(html).toContain('<pre data-highlighted="sh">acme pay --yearly</pre>')
-    expect(html).toContain('<h2 id="plans-2">')
+    expect(html).toContain('<h2 id="plans-1">')
     expect(html).toContain('<a href="/docs/refunds">Refunds</a>')
   })
 
@@ -181,7 +244,7 @@ describe('the view of a page', () => {
     const snapshot = (await open({ source: staticSource(tree) }).current())!
     expect(searchDocs(snapshot, 'refunds').map((h) => h.slug)).toEqual(['refunds', 'billing'])
     const [hit] = searchDocs(snapshot, 'yearly')
-    expect(hit).toMatchObject({ slug: 'billing', anchor: 'plans-2' })
+    expect(hit).toMatchObject({ slug: 'billing', anchor: 'plans-1' })
     expect(hit!.excerpt).toContain('acme pay --yearly')
     // cut between words
     const long = { ...page('l', 'Long'), blocks: [{ id: 'l1', type: 'paragraph', indent: 0, text: [{ text: `${'lorem ipsum '.repeat(20)}needle ${'dolor sit '.repeat(20)}` }] }] }

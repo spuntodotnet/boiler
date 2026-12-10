@@ -62,9 +62,9 @@ export function unexported(patterns: string[], exported: string[]) {
 }
 
 /**
- * What a page points to on its own site, as paths without their query or #hash: its links (`<a href>`), what its head
- * links to (`<link href>`: a canonical, an alternate, an icon) and the absolute addresses of its `<meta>` (`og:image`,
- * `twitter:image`) — a `content` is text unless it is a URL of the site.
+ * What a page points to on its own site, as paths without their query or #hash: its links (`<a href>`), its images
+ * (`<img src>`), what its head links to (`<link href>`: a canonical, an alternate, an icon) and the absolute addresses
+ * of its `<meta>` (`og:image`, `twitter:image`) — a `content` is text unless it is a URL of the site.
  */
 export function links(html: string, page: string, origin = ORIGIN): string[] {
   const found = new Set<string>()
@@ -73,6 +73,7 @@ export function links(html: string, page: string, origin = ORIGIN): string[] {
     if (url.origin === origin && /^https?:$/.test(url.protocol)) found.add(url.pathname)
   }
   for (const [, href] of html.matchAll(/<(?:a|link)\s[^>]*?\bhref="([^"]*)"/g)) add(href!)
+  for (const [, src] of html.matchAll(/<img\s[^>]*?\bsrc="([^"]*)"/g)) add(src!)
   for (const [, content] of html.matchAll(/<meta\s[^>]*?\bcontent="([^"]*)"/g)) if (content!.startsWith(`${origin}/`)) add(content!)
   return [...found]
 }

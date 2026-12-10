@@ -9,7 +9,9 @@ import { SITE_URL } from '../src/origin'
 // static export wrote it (dist/static, rendered at SITE_URL): one <h1> and ordered headings in the HTML, the
 // language, a title and a description, the canonical, hreflang, Open Graph and X with an image the build has,
 // JSON-LD, the sitemap with the French home and its alternates, robots.txt, a real 404. Every absolute address is
-// the production site's. Runs on the build: `npm run build` first, as CI does.
+// the production site's. Runs on the build: `npm run build` first, as CI does. The docs are those of the snapshot
+// committed in content/docs.json, never the CMS's (src/docs.ts): the tests don't depend on it, nor on a key.
+process.env.DOCS_SOURCE = 'snapshot'
 
 const dist = path.resolve(import.meta.dirname, '../dist')
 type Response = { status: number; text: string }

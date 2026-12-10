@@ -48,7 +48,7 @@ export function Layout(props: LayoutProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <script dangerouslySetInnerHTML={{ __html: theme }} />
         <Meta title={props.title} description={props.description} />
-        <SeoHead path={path} title={props.title ?? 'Spunto Boiler'} description={props.description} />
+        <SeoHead path={path} description={props.description} />
         <meta name="theme-color" content={paint.field} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />

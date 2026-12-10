@@ -160,6 +160,10 @@ describe('static names', () => {
     ])
   })
 
+  it("reads a page's images", () => {
+    expect(links('<img src="/docs/files/f1" alt=""><img loading="lazy" src="https://cdn.dev/x.png">', '/docs/a')).toEqual(['/docs/files/f1'])
+  })
+
   it("reads what a page's head points to on its own site", () => {
     const head =
       '<link rel="canonical" href="https://site.dev/docs/a"><link rel="icon" href="/favicon.svg">' +

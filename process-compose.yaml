@@ -9,6 +9,8 @@
 #   process.
 # - the DEV servers (Vite, hot reload): :5173 the site, :5174 the example; `package` recompiles @spunto/boiler
 #   (tsc --watch) under them. For whoever iterates.
+# The site's docs come from Spunto CMS when the worker has a key (`CMS_API_KEY`, or the project's secret
+# `SPUNTO_CMS_API_KEY`), from the snapshot committed in site/content/docs.json otherwise (site/src/docs.ts).
 version: "0.5"
 log_location: ${HOME}/.process-compose/logs/all.log
 log_configuration:
@@ -24,7 +26,7 @@ processes:
       backoff_seconds: 2
 
   site-dev:
-    command: npx vite --host 0.0.0.0 --port 5173 --strictPort
+    command: bash -c 'export CMS_API_KEY="$${CMS_API_KEY:-$${SPUNTO_CMS_API_KEY:-}}"; exec npx vite --host 0.0.0.0 --port 5173 --strictPort'
     working_dir: site
     availability:
       restart: on_failure
@@ -48,7 +50,7 @@ processes:
       failure_threshold: 120
 
   site:
-    command: bash -c 'cd .serve/site/current && exec node ../../../packages/boiler/dist/bin/boiler.js start'
+    command: bash -c 'export CMS_API_KEY="$${CMS_API_KEY:-$${SPUNTO_CMS_API_KEY:-}}"; cd .serve/site/current && exec node ../../../packages/boiler/dist/bin/boiler.js start'
     environment:
       - PORT=3000
     availability:

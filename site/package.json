@@ -20,7 +20,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "@spunto/boiler": "*",
     "@spunto/brand-kit": "^0.17.0",
-    "@spunto/design-system": "^0.110.0",
+    "@spunto/design-system": "^0.111.0",
     "hono": "^4.13.23",
     "lucide-react": "^1.7.0",
     "react": "^19.3.1",

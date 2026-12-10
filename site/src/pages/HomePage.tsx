@@ -94,6 +94,7 @@ export function HomePage({ locale = 'en' }: { locale?: Locale }) {
         lede={t.hero.lede}
         command="npm i @spunto/boiler hono zod react react-dom"
         commandCaption={t.hero.caption}
+        lang={locale}
         actions={
           <>
             <Cta href={docs.href} size="lg" render={(p) => <a {...p} hrefLang={docs.hrefLang} />}>
@@ -139,7 +140,7 @@ export function HomePage({ locale = 'en' }: { locale?: Locale }) {
 
       <Band surface="field" id="ship" backdrop="grid" backdropOrigin="bottom-left">
         <SectionHeading title={t.ship.title} />
-        <Steps className="mt-12" items={t.ship.steps.map((s, i) => ({ ...s, command: commands[i] }))} />
+        <Steps className="mt-12" numbering="padded" items={t.ship.steps.map((s, i) => ({ ...s, command: commands[i] }))} />
       </Band>
 
       <Band surface="paper" id="faq">

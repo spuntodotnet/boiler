@@ -16,7 +16,8 @@
     "e2e": "playwright test -c tests/e2e",
     "test:traces": "node --test tests/traces.test.mjs",
     "bench": "node scripts/bench.mjs",
-    "test:start": "node --test tests/start.test.mjs"
+    "test:start": "node --test tests/start.test.mjs",
+    "test:builds": "node --test tests/builds.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1"

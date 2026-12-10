@@ -52,6 +52,7 @@ bash packages/create-boiler/test/scaffold.sh   # after the build: a new app from
 npm run e2e                 # in Chromium (after the build): tests/e2e, against the fixture and the example
 npm run test:traces         # a production server's stack traces name the source line, each error logged once
 npm run test:start          # boiler start on SIGTERM: requests under way finish, idle keep-alives closed, SHUTDOWN_TIMEOUT
+npm run test:builds         # two builds loaded in one process (loadBuild twice), answered in turn
 ```
 
 Nothing about rendering, navigation or actions is proven without a browser: a behaviour of the runtime gets a spec in

@@ -7749,7 +7749,7 @@
    "id": "01a25f5c-0d19-7b45-97ff-662832151b4f",
    "title": "Deployment",
    "icon": null,
-   "updatedAt": "2026-12-10T09:50:22.436Z",
+   "updatedAt": "2026-12-10T16:34:00.347Z",
    "slug": "deployment",
    "description": "vite build, then boiler start — or a Docker image.",
    "section": "Production",
@@ -8922,6 +8922,138 @@
     },
     {
      "id": "01a25f5c-6c18-7c60-96ec-37aa8c4b4abe",
+     "text": [
+      {
+       "text": "Several apps in one process"
+      }
+     ],
+     "type": "heading",
+     "level": 2,
+     "indent": 0
+    },
+    {
+     "id": "01a260cd-d379-78a6-8316-68e81a487939",
+     "text": [
+      {
+       "code": true,
+       "text": "loadBuild()"
+      },
+      {
+       "text": " can be called once per build: a product app and its public site, two Boiler builds, served by one server on one origin, in one thread."
+      }
+     ],
+     "type": "paragraph",
+     "indent": 0
+    },
+    {
+     "id": "01a260cd-d379-7094-8383-43d4a343b070",
+     "code": "import { loadBuild } from '@spunto/boiler/server'\n\nconst product = await loadBuild({ dist: 'dist' })\nconst site = await loadBuild({ dist: 'site/dist' })\n\napp.on(['GET', 'HEAD'], ['/', '/pricing', '/_site/*'], (c) => site.fetch(c.req.raw))\napp.all('*', (c) => product.fetch(c.req.raw))",
+     "type": "code",
+     "indent": 0,
+     "language": "ts"
+    },
+    {
+     "id": "01a260cd-d379-7533-b5f6-a23f7355a4c3",
+     "text": [
+      {
+       "text": "Each build finds its own client components and server actions. "
+      },
+      {
+       "code": true,
+       "text": "@vitejs/plugin-rsc"
+      },
+      {
+       "text": "'s server builds look them up through functions on "
+      },
+      {
+       "code": true,
+       "text": "globalThis"
+      },
+      {
+       "text": " ("
+      },
+      {
+       "code": true,
+       "text": "__vite_rsc_require__"
+      },
+      {
+       "text": " and the two it dispatches to), set as each build loads: "
+      },
+      {
+       "code": true,
+       "text": "vite build"
+      },
+      {
+       "text": " gives each build names of its own, drawn when it builds, so a second build doesn't replace the first one's. Each bundles its own React, too: nothing else is shared but the process (its "
+      },
+      {
+       "code": true,
+       "text": "NODE_ENV"
+      },
+      {
+       "text": ", see above)."
+      }
+     ],
+     "type": "paragraph",
+     "indent": 0
+    },
+    {
+     "id": "01a260cd-d379-717c-ad61-4257be955987",
+     "text": [
+      {
+       "text": "Builds made by "
+      },
+      {
+       "code": true,
+       "text": "@spunto/boiler"
+      },
+      {
+       "text": " before 0.15 share those names: the one whose entries loaded last answers for both, and the other fails with "
+      },
+      {
+       "code": true,
+       "text": "client reference not found"
+      },
+      {
+       "text": " (a 500) as soon as it has rendered. "
+      },
+      {
+       "code": true,
+       "text": "loadBuild()"
+      },
+      {
+       "text": " says so with a warning when it meets one next to another build: build it again with 0.15 or later."
+      }
+     ],
+     "type": "paragraph",
+     "indent": 0
+    },
+    {
+     "id": "01a260cd-d379-7afe-ba3c-36c185d13fea",
+     "text": [
+      {
+       "text": "Give each build its own "
+      },
+      {
+       "code": true,
+       "text": "assetsDir"
+      },
+      {
+       "text": ", and name the other one's paths in "
+      },
+      {
+       "code": true,
+       "text": "reload"
+      },
+      {
+       "text": ", as above: a link from one to the other loads the page for real."
+      }
+     ],
+     "type": "paragraph",
+     "indent": 0
+    },
+    {
+     "id": "01a260cd-d379-7777-ae7c-b5f123a11773",
      "text": [
       {
        "text": "Docker"
@@ -10800,7 +10932,7 @@
    "id": "01a25f5c-0f4f-7d70-bf99-cc78eb034fed",
    "title": "Reference",
    "icon": null,
-   "updatedAt": "2026-12-10T10:01:54.583Z",
+   "updatedAt": "2026-12-10T16:34:19.641Z",
    "slug": "reference",
    "description": "Everything @spunto/boiler exports.",
    "section": "Internals",
@@ -13243,7 +13375,14 @@
        "text": "Compression"
       },
       {
-       "text": ")."
+       "text": "). Call it once per build to serve several from one process ("
+      },
+      {
+       "link": "https://boiler.spunto.net/docs/deployment#several-apps-in-one-process",
+       "text": "Several apps in one process"
+      },
+      {
+       "text": ", builds of 0.15 or later)."
       }
      ],
      "type": "paragraph",

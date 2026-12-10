@@ -59,6 +59,8 @@ jobs:
         run: npm run test:traces
       - name: boiler start stops on SIGTERM, within SHUTDOWN_TIMEOUT
         run: npm run test:start
+      - name: Two builds in one process
+        run: npm run test:builds
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

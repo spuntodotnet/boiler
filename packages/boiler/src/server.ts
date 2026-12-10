@@ -25,6 +25,12 @@ export type Build = {
   fetch: (request: Request, env?: unknown) => Promise<Response>
 }
 
+// The builds loaded, and one of them from before 0.15, if any
+const builds = new Set<string>()
+let unscoped: string | undefined
+let warned = false
+const rscGlobals = globalThis as { __vite_rsc_server_require__?: unknown }
+
 /**
  * Loads the build: React in production mode (`NODE_ENV=production` if unset, for the whole process), stack traces
  * through the server builds' source maps.
@@ -40,7 +46,17 @@ export async function loadBuild(options: BuildOptions = {}): Promise<Build> {
   process.setSourceMapsEnabled(true)
 
   const dist = path.resolve(options.dist ?? 'dist')
+  const loader = rscGlobals.__vite_rsc_server_require__
   const { default: server } = await import(pathToFileURL(path.join(dist, 'rsc/index.js')).href)
+  // A build from before 0.15 sets plugin-rsc's loaders on `globalThis` as it loads: it can't share the process with
+  // another build, each would look its client components and actions up in the other (issue #40). Said now rather
+  // than as a 500 on a later request.
+  if (rscGlobals.__vite_rsc_server_require__ !== loader) unscoped = dist
+  builds.add(dist)
+  if (unscoped && builds.size > 1 && !warned) {
+    warned = true
+    console.warn(`${unscoped} was built by @spunto/boiler < 0.15 and can't share the process with another build: build it again.`)
+  }
   // Fingerprinted files (the build's `assetsDir`) never change under their name: kept a year. The others (`public/`)
   // are revalidated. A build from before 0.6 doesn't say where they are: no long cache.
   const assets: string | undefined = server.assets

@@ -1,8 +1,8 @@
 name: Release
 
 # A tag v<version> (the version of packages/boiler/package.json, and of packages/create-boiler/package.json: an app
-# created by one create-boiler depends on the @spunto/boiler of its version): both published to npm, with
-# provenance, and a GitHub release with the tarballs.
+# created by one create-boiler depends on the @spunto/boiler of its version): both published to npm (no
+# provenance: npm only attests builds from GitHub-hosted runners), and a GitHub release with the tarballs.
 #
 # Two jobs: `build` runs the dependencies' code (npm ci, the tests) with a read-only token and nothing else;
 # `publish` only gets the tarball, and alone holds contents: write and the OIDC token (npm trusted publishing: no
@@ -12,7 +12,7 @@ on:
 permissions: { contents: read }
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: spunto
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -37,7 +37,7 @@ jobs:
             SHA256SUMS
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: spunto
     environment: release
     permissions: { contents: write, id-token: write } # id-token: npm's trusted publishing, no token stored
     steps:
@@ -49,5 +49,8 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes spunto-*.tgz SHA256SUMS
       # Trusted publisher on npmjs.com, for each package: spuntodotnet/boiler, release.yml
-      - run: npm publish ./spunto-boiler-*.tgz --access public --provenance --ignore-scripts
-      - run: npm publish ./spunto-create-boiler-*.tgz --access public --provenance --ignore-scripts
+      # npm_config_provenance=false: no automatic attestation either (unsupported off GitHub-hosted runners).
+      - env: { npm_config_provenance: "false" }
+        run: |
+          npm publish ./spunto-boiler-*.tgz --access public --ignore-scripts
+          npm publish ./spunto-create-boiler-*.tgz --access public --ignore-scripts

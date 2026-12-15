@@ -62,6 +62,24 @@ are its properties `slug`, `description` and `section`; its sub-pages are its se
 - **The import** of the MDX the docs were written in until 0.14 (`site/scripts/docs-import.ts`): replayable, it reads
   them from git and writes the list over, page by page — what was written in the CMS since is lost on those pages.
 
+### Docs in several languages (0.16)
+
+`@spunto/boiler/docs` serves docs written in one language and translated in the CMS, one `docsRoutes()` per language:
+
+```tsx
+const docs = createLocalizedDocs({ sources: {
+  fr: spuntoCms({ workspace, collection, apiKey }),
+  en: spuntoCms({ workspace, collection, apiKey, locale: 'en' }), // `&locale=en` on each page
+} })
+const bases = { fr: '/docs', en: '/en/docs' }
+app.route('/docs', docsRoutes(docs.fr, { lang: 'fr', bases, origin, peers: { en: docs.en } }))
+app.route('/en/docs', docsRoutes(docs.en, { lang: 'en', bases, origin, peers: { fr: docs.fr } }))
+```
+
+A page not translated yet is the source's page under a banner (never a 404), its `canonical` is the source's page, and
+`hreflang` announces English only when the page exists in English. `docSitemap()` gives the sitemap's pairs. Without
+`lang`, `docsRoutes()` is what it was. This site's docs are written in English: it has no `/en/docs`.
+
 ## Release
 
 A tag `v<version>` (the version of `packages/boiler/package.json` and of `packages/create-boiler/package.json`,

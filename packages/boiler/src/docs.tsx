@@ -3,6 +3,10 @@
 // The pages are read when the process starts and again every few minutes, by a loop of the process; a visit only
 // reads what the last read kept in memory, never the CMS. A read that fails keeps the previous pages: the CMS
 // being down never empties the docs.
+//
+// Several languages (0.16): one source and one loop per language (`createLocalizedDocs()`), one `docsRoutes()` per
+// language, mounted side by side (`/docs`, `/en/docs`). A page missing in a translation is the source's page, said
+// so; hreflang and canonical come from `docAlternates()`. Without a language, nothing of this exists.
 import { type Context, Hono } from 'hono'
 import { type ComponentType, Fragment, type ReactNode } from 'react'
 
@@ -42,6 +46,11 @@ export type SourcePage = {
   description?: string | null
   /** the group of the tree a page of the first level is listed under (`Guides`): consecutive pages share it */
   section?: string | null
+  /** what a source of translations says of the page (`spuntoCms({ locale })`); absent from a single-language source */
+  locale?: string
+  availableLocales?: string[]
+  translationStatus?: string
+  translationUpToDate?: boolean
 }
 
 /** Where the pages come from: `spuntoCms()`, `staticSource()`, or yours. */
@@ -52,6 +61,8 @@ export type DocsSource = {
   pages(): Promise<SourcePage[]>
   /** an image of a page (`fileId` of an image block); null if it is gone */
   file(id: string): Promise<{ type: string; body: ArrayBuffer } | null>
+  /** the language the pages are asked in, when the source has several */
+  locale?: string
 }
 
 /** `slug`: empty for the page served at the docs' own address */
@@ -64,6 +75,14 @@ export type DocPage = {
   description: string | null
   section: string | null
   blocks: DocBlock[]
+  /** the language of the text, when the source says: the one asked, or the source's own when there is no translation */
+  locale?: string
+  /** the languages the page can be read in */
+  availableLocales?: string[]
+  /** `pending`: nothing usable yet, the text is the source's */
+  translationStatus?: string
+  /** `false`: the source changed since this translation was made */
+  translationUpToDate?: boolean
 }
 export type DocNode = { id: string; slug: string; title: string; icon: string | null; section: string | null; children: DocNode[] }
 
@@ -76,6 +95,8 @@ export type DocSnapshot = {
   /** page id → slug: a mention becomes a link */
   slugs: Map<string, string>
   files: Map<string, { type: string; body: Uint8Array }>
+  /** the language this snapshot was asked in, if its source has one */
+  locale?: string
 }
 
 export type Docs = {
@@ -129,7 +150,14 @@ async function read(source: DocsSource): Promise<DocSnapshot> {
       for (let k = 2; pages.has(slug); k++) slug = `${wanted || 'page'}-${k}`
       const [icon, section] = [p.icon ?? null, p.section?.trim() || null]
       const description = p.description?.trim() || null
-      pages.set(slug, { id: p.id, slug, title: p.title, icon, updatedAt: p.updatedAt ?? null, description, section, blocks: p.blocks })
+      pages.set(slug, {
+        id: p.id, slug, title: p.title, icon, updatedAt: p.updatedAt ?? null, description, section, blocks: p.blocks,
+        // only what the source said: a single-language page keeps the fields it always had
+        ...(p.locale !== undefined && { locale: p.locale }),
+        ...(p.availableLocales !== undefined && { availableLocales: p.availableLocales }),
+        ...(p.translationStatus !== undefined && { translationStatus: p.translationStatus }),
+        ...(p.translationUpToDate !== undefined && { translationUpToDate: p.translationUpToDate }),
+      })
       slugs.set(p.id, slug)
       return { id: p.id, slug, title: p.title, icon, section, children: walk(p.children ?? []) }
     })
@@ -143,7 +171,7 @@ async function read(source: DocsSource): Promise<DocSnapshot> {
       if (file && IMAGE.test(file.type)) files.set(id, { type: file.type, body: new Uint8Array(file.body) })
     }),
   )
-  return { loadedAt: new Date(), tree, pages, slugs, files }
+  return { loadedAt: new Date(), tree, pages, slugs, files, ...(source.locale && { locale: source.locale }) }
 }
 
 type Loop = { snapshot: DocSnapshot | null; renamed: Map<string, string>; timer?: ReturnType<typeof setTimeout> }
@@ -211,6 +239,16 @@ export function createDocs(options: DocsOptions): Docs {
   }
 }
 
+/**
+ * One `Docs` per language: `createLocalizedDocs({ sources: { fr: spuntoCms({…}), en: spuntoCms({…, locale: 'en' }) } })`.
+ * Each has its own loop and its own pages: a read that fails in one language keeps that language's previous pages
+ * and leaves the others alone.
+ */
+export function createLocalizedDocs<L extends string>(options: Omit<DocsOptions, 'source'> & { sources: Record<L, DocsSource> }): Record<L, Docs> {
+  const { sources, ...rest } = options
+  return Object.fromEntries((Object.entries(sources) as [L, DocsSource][]).map(([lang, source]) => [lang, createDocs({ ...rest, source })])) as Record<L, Docs>
+}
+
 export type SpuntoCmsOptions = {
   /** the workspace's id */
   workspace: string
@@ -226,6 +264,11 @@ export type SpuntoCmsOptions = {
    * `slug`, `description` and `section` by default.
    */
   properties?: { slug?: string; description?: string; section?: string }
+  /**
+   * Reads the pages in this language (`&locale=` on each page): a page without a usable translation comes with the
+   * source's text, its `locale` saying so. The tree (`/pages`) is read as it is: slugs and order are the source's.
+   */
+  locale?: string
 }
 
 /** The published pages of a list of Spunto CMS: a draft stays in the CMS, a page not published hides its sub-pages. */
@@ -240,7 +283,11 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
     return res.json() as Promise<T>
   }
   type Row = { id: string; hasChildren: boolean }
-  type Item = { id: string; title: string; icon: string | null; updatedAt: string; properties?: Record<string, unknown>; blocks: { blocks: DocBlock[] } }
+  type Item = {
+    id: string; title: string; icon: string | null; updatedAt: string; properties?: Record<string, unknown>; blocks: { blocks: DocBlock[] }
+    locale?: string; availableLocales?: string[]; translationStatus?: string; translationUpToDate?: boolean
+  }
+  const suffix = options.locale ? `&locale=${encodeURIComponent(options.locale)}` : ''
   const keys = { slug: 'slug', description: 'description', section: 'section', ...options.properties }
   // a text or a select is a string; anything else isn't one of these
   const text = (item: Item, key: string) => (typeof item.properties?.[key] === 'string' ? (item.properties[key] as string) : null)
@@ -251,7 +298,7 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
       const query: URLSearchParams = new URLSearchParams({ limit: '200', ...(parentId && { parentId }), ...(cursor && { cursor }) })
       const r: { rows: Row[]; nextCursor: string | null } | null = await json(`/collections/${options.collection}/pages?${query}`)
       if (!r) throw new Error(`Spunto CMS: no list ${options.collection} in workspace ${options.workspace}`)
-      const items = await Promise.all(r.rows.map((row) => json<Item>(`/items/${row.id}?version=published`)))
+      const items = await Promise.all(r.rows.map((row) => json<Item>(`/items/${row.id}?version=published${suffix}`)))
       for (const [i, row] of r.rows.entries()) {
         const item = items[i]
         if (!item) continue // not published
@@ -265,6 +312,10 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
           description: text(item, keys.description),
           section: text(item, keys.section),
           blocks: item.blocks?.blocks ?? [],
+          ...(typeof item.locale === 'string' && { locale: item.locale }),
+          ...(Array.isArray(item.availableLocales) && { availableLocales: item.availableLocales }),
+          ...(typeof item.translationStatus === 'string' && { translationStatus: item.translationStatus }),
+          ...(typeof item.translationUpToDate === 'boolean' && { translationUpToDate: item.translationUpToDate }),
           children,
         })
       }
@@ -273,7 +324,8 @@ export function spuntoCms(options: SpuntoCmsOptions): DocsSource {
     return out
   }
   return {
-    key: `spunto-cms:${base}:${options.collection}`,
+    key: `spunto-cms:${base}:${options.collection}${options.locale ? `:${options.locale}` : ''}`,
+    ...(options.locale && { locale: options.locale }),
     pages: () => level(),
     async file(id) {
       const res = await get(`/files/${id}/content`)
@@ -321,7 +373,16 @@ export type DocView = {
   title?: string
   /** where a page of the docs is served: `${base}/<slug>`, or `base` for the page at the docs' own address */
   href(page: { slug: string }): string
+  /** the language these docs are served in (`docsRoutes({ lang })`); absent from single-language docs */
+  lang?: string
+  /** a banner above the page: not translated yet, or maybe out of date; null when there is nothing to say */
+  notice?: DocNotice | null
+  /** `<link rel="canonical">` and `<link rel="alternate" hreflang>` of the page, when the docs have languages */
+  seo?: DocAlternates
 }
+
+/** What the banner says; `href` leads to the page in the source's language. */
+export type DocNotice = { kind: 'untranslated' | 'outdated'; text: string; link?: { text: string; href: string } }
 
 const flatten = (nodes: DocNode[]): DocNode[] => nodes.flatMap((n) => [n, ...flatten(n.children)])
 
@@ -349,11 +410,94 @@ export function docSections(tree: DocNode[]): { title: string | null; nodes: Doc
   return out
 }
 
-/** Where a page is served under `base`: the page whose slug is empty at `base` itself. */
-export const docHref = (base: string, page: { slug: string }) => (page.slug ? `${base}/${page.slug}` : base || '/')
+/**
+ * Where a page is served under `base`: the page whose slug is empty at `base` itself. `base` may be the bases of
+ * every language (`{ fr: '/docs', en: '/en/docs' }`), with the language wanted: slugs are the same in all of them.
+ */
+export function docHref(base: string | Record<string, string>, page: { slug: string }, lang?: string): string {
+  const b = typeof base === 'string' ? base : (lang !== undefined ? base[lang] : undefined) ?? ''
+  return page.slug ? `${b}/${page.slug}` : b || '/'
+}
+
+// ── Languages: what a translated page says of itself, for a banner and for search engines ──────────────────────
+
+/** A page whose text is in `lang`: its `locale` says so (a page that doesn't say is the source's, in the language asked). */
+export const isTranslated = (page: DocPage | null | undefined, lang: string): boolean =>
+  !!page && (page.locale ?? lang) === lang && page.translationStatus !== 'pending'
+
+export type DocAlternates = {
+  /** the address search engines should index: the source's page while a translation is not there */
+  canonical: string
+  /** one per language the page exists in (itself included), `x-default` the source's */
+  languages: { hreflang: string; href: string }[]
+}
+
+export type DocAlternatesOptions = {
+  /** the language of the page being served */
+  lang: string
+  /** the language the docs are written in: `fr` by default */
+  sourceLang?: string
+  /** where each language's docs are mounted: `{ fr: '/docs', en: '/en/docs' }` */
+  bases: Record<string, string>
+  /** `https://example.com`: addresses are made absolute with it (hreflang wants them) */
+  origin?: string
+  /** the languages the page can be read in, besides the source's (a page's `availableLocales`) */
+  available?: string[]
+  /** the text on the page is the source's, not yet `lang`'s */
+  untranslated?: boolean
+}
+
+/**
+ * The `canonical` and `hreflang` of a page, both ways: the source's page announces a language only when its
+ * translation exists (`available`), a translation announces the source's and the others, and while it is not there
+ * (`untranslated`) its canonical is the source's page and it announces nothing of its own.
+ */
+export function docAlternates(page: { slug: string }, o: DocAlternatesOptions): DocAlternates {
+  const source = o.sourceLang ?? 'fr'
+  const abs = (lang: string) => (o.bases[lang] === undefined ? undefined : `${o.origin ?? ''}${docHref(o.bases, page, lang)}`)
+  const self = abs(o.lang)
+  const origin = abs(source)
+  if (o.untranslated && o.lang !== source) {
+    // a stand-in: the one page there is, is the source's
+    return { canonical: origin ?? self ?? '', languages: origin ? [{ hreflang: source, href: origin }, { hreflang: 'x-default', href: origin }] : [] }
+  }
+  const langs = [source, ...(o.available ?? []).filter((l) => l !== source)]
+  if (!langs.includes(o.lang)) langs.push(o.lang)
+  const languages = langs.flatMap((l) => {
+    const href = abs(l)
+    return href ? [{ hreflang: l, href }] : []
+  })
+  if (origin) languages.push({ hreflang: 'x-default', href: origin })
+  return { canonical: self ?? origin ?? '', languages }
+}
+
+/** One address of a sitemap, with the same page in the other languages (`<xhtml:link rel="alternate">`). */
+export type DocSitemapEntry = { loc: string; alternates: { hreflang: string; href: string }[] }
+
+/**
+ * The pairs for a sitemap: every page of the source, and of each translation that really has one, each listing the
+ * others. A page not translated yet has one entry, without alternates: its stand-in is not announced.
+ */
+export function docSitemap(
+  source: DocSnapshot,
+  options: { sourceLang?: string; bases: Record<string, string>; origin?: string; translations?: Record<string, DocSnapshot | null | undefined> },
+): DocSitemapEntry[] {
+  const sourceLang = options.sourceLang ?? 'fr'
+  const origin = options.origin ?? ''
+  const out: DocSitemapEntry[] = []
+  for (const page of source.pages.values()) {
+    const langs = [sourceLang]
+    for (const [lang, snapshot] of Object.entries(options.translations ?? {})) {
+      if (lang !== sourceLang && options.bases[lang] !== undefined && isTranslated(snapshot?.pages.get(page.slug), lang)) langs.push(lang)
+    }
+    const alternates = langs.length > 1 ? [...langs.map((l) => ({ hreflang: l, href: `${origin}${docHref(options.bases, page, l)}` })), { hreflang: 'x-default', href: `${origin}${docHref(options.bases, page, sourceLang)}` }] : []
+    for (const l of langs) out.push({ loc: `${origin}${docHref(options.bases, page, l)}`, alternates })
+  }
+  return out
+}
 
 /** The view of a page (`null`: not found), for a page of your own that draws the docs with `DocBody`. */
-export function docView(docs: DocSnapshot, page: DocPage | null, base: string, options: { files?: string; title?: string } = {}): DocView {
+export function docView(docs: DocSnapshot, page: DocPage | null, base: string, options: { files?: string; title?: string; lang?: string; notice?: DocNotice | null; seo?: DocAlternates } = {}): DocView {
   const all = flatten(docs.tree)
   const i = page ? all.findIndex((n) => n.id === page.id) : -1
   const trail = (nodes: DocNode[], path: DocNode[]): DocNode[] | null => {
@@ -375,6 +519,7 @@ export function docView(docs: DocSnapshot, page: DocPage | null, base: string, o
     next: i >= 0 && i < all.length - 1 ? all[i + 1]! : null,
     title: options.title,
     href: (p) => docHref(base, p),
+    ...(options.lang !== undefined && { lang: options.lang, notice: options.notice ?? null, ...(options.seo && { seo: options.seo }) }),
   }
 }
 
@@ -602,6 +747,12 @@ function DefaultPage({ view, body }: { view: DocView; body: ReactNode }) {
       <article className="boiler-docs-article">
         {page ? (
           <>
+            {view.notice && (
+              <p className="boiler-docs-notice" role="note" data-kind={view.notice.kind}>
+                {view.notice.text}
+                {view.notice.link && <> <a href={view.notice.link.href}>{view.notice.link.text}</a></>}
+              </p>
+            )}
             <h1>{page.icon && <span className="icon">{page.icon} </span>}{page.title}</h1>
             {page.description && <p className="boiler-docs-lede">{page.description}</p>}
             {body}
@@ -670,6 +821,8 @@ const CSS = `
 .boiler-docs-tree ul,.boiler-docs-toc ul{list-style:none;margin:0;padding:0}
 .boiler-docs-tree ul ul{padding-left:1rem}
 .boiler-docs-section{margin:1.2rem 0 .3rem;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--docs-muted,#6b7280)}
+.boiler-docs-notice{margin:0 0 1.2rem;padding:.6rem .9rem;border:1px solid var(--docs-border,#e5e7eb);border-radius:.5rem;font-size:.9rem;color:var(--docs-muted,#6b7280)}
+.boiler-docs-notice[data-kind=outdated]{font-size:.8rem;padding:.35rem .7rem}
 .boiler-docs-lede{font-size:1.1rem;color:var(--docs-muted,#6b7280)}
 .boiler-docs-tree input{width:100%;box-sizing:border-box;margin-bottom:1rem;padding:.4rem .6rem;border:1px solid var(--docs-border,#e5e7eb);border-radius:.4rem;font:inherit}
 .boiler-docs-tree a,.boiler-docs-toc a{display:block;padding:.2rem 0;color:inherit;text-decoration:none;opacity:.75}
@@ -715,6 +868,22 @@ export type DocsRoutesOptions = {
   labels?: Partial<DocsLabels>
   /** a page's `<meta name="description">`: `docDescription(page)` by default */
   description?: (page: DocPage) => string
+  /**
+   * The language these routes serve (`en`), when the docs have several: the pages of `docs` are this language's
+   * (`spuntoCms({ locale })`). A page `docs` doesn't have, or has only in the source's text, is the source's page,
+   * under a banner — never a 404 for a page that exists in the source. Nothing below applies without it.
+   */
+  lang?: string
+  /** the language the docs are written in (`fr` by default); `peers[sourceLang]` is where a missing page comes from */
+  sourceLang?: string
+  /** the docs of the other languages, by language: the source's, and the translations the source's pages announce */
+  peers?: Record<string, Docs>
+  /** where each language's docs are mounted (`{ fr: '/docs', en: '/en/docs' }`), for `hreflang` and the link to the source's page */
+  bases?: Record<string, string>
+  /** `https://example.com`: the `canonical` and `hreflang` addresses are absolute with it (they should be) */
+  origin?: string
+  /** where these routes are mounted, when it is not what the request's path says (behind a proxy that strips a prefix) */
+  base?: string
 }
 
 /** The titles (and description) of the pages `docsRoutes()` makes itself, and its answer while the docs load. */
@@ -728,14 +897,44 @@ export type DocsLabels = {
   docs: string
   /** the 503's text, before the first read */
   unavailable: string
+  /** the results of `/_search` when there are none */
+  nothingFound?: string
+  /** the banner of a page not translated yet; `{language}` is the source's language, in English */
+  notTranslated?: string
+  /** the banner's link to the source's page */
+  notTranslatedLink?: string
+  /** the discreet banner of a translation made before the source's last change */
+  outOfDate?: string
+  outOfDateLink?: string
 }
 
-const LABELS: DocsLabels = { notFound: 'Page not found', search: 'Search', docs: 'Documentation', unavailable: 'The documentation is not loaded yet.' }
+const LABELS: DocsLabels = {
+  notFound: 'Page not found',
+  search: 'Search',
+  docs: 'Documentation',
+  unavailable: 'The documentation is not loaded yet.',
+  nothingFound: 'Nothing found.',
+  notTranslated: 'This page is not yet translated — showing the {language} version',
+  notTranslatedLink: 'Read the {language} page',
+  outOfDate: 'This translation may be out of date',
+  outOfDateLink: 'See the {language} version',
+}
+
+const languageName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
 
 /**
  * The docs as pages, to mount where they go: `app.route('/docs', docsRoutes(docs))`. A plain Hono; its pages
  * render in your layout (`c.render`). `/` opens the first page, `/:slug` a page (a renamed page's old slug
  * redirects to it), `/files/:id` its images, `/_search?q=` the search (JSON when asked, a page otherwise).
+ *
+ * In several languages, one per language, side by side: `docsRoutes(docsFr, { lang: 'fr', … })` at `/docs` and
+ * `docsRoutes(docsEn, { lang: 'en', peers: { fr: docsFr }, … })` at `/en/docs`.
  */
 export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
   const app = new Hono()
@@ -745,22 +944,63 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
   const describe = options.description ?? docDescription
   const notFound = { title: `${labels.notFound}${suffix}`, description: labels.notFoundDescription, status: 404 as const }
   // the path the sub-app is mounted at, from the request: the same routes can be mounted twice
-  const baseOf = (path: string, rest: string) => path.slice(0, path.length - rest.length).replace(/\/+$/, '')
+  const baseOf = (path: string, rest: string) => options.base ?? path.slice(0, path.length - rest.length).replace(/\/+$/, '')
   const unavailable = (ctx: Context) => ctx.text(labels.unavailable, 503, { 'retry-after': '10' })
-  const view = (snapshot: DocSnapshot, page: DocPage | null, base: string) => docView(snapshot, page, base, { title: options.title })
+
+  // ── languages
+  const { lang } = options
+  const sourceLang = options.sourceLang ?? 'fr'
+  const sourceName = languageName(sourceLang)
+  const say = (text: string | undefined) => (text ?? '').replace('{language}', sourceName)
+  /** the docs a missing page falls back to: the source's, for a translation */
+  const origin = lang !== undefined && lang !== sourceLang ? options.peers?.[sourceLang] : undefined
+  /** what a read of this language and of the source have kept */
+  const snapshots = async (): Promise<{ own: DocSnapshot | null; src: DocSnapshot | null }> => {
+    const [own, src] = await Promise.all([docs.current(), origin ? origin.current() : null])
+    return { own, src }
+  }
+
+  const view = (snapshot: DocSnapshot, page: DocPage | null, base: string, extra: Parameters<typeof docView>[3] = {}) =>
+    docView(snapshot, page, base, { title: options.title, ...(lang !== undefined && { lang }), ...extra })
+
+  /** the banner and the SEO links of a page served in `lang` */
+  async function languageOf(page: DocPage, base: string, stand: boolean) {
+    const bases = { ...options.bases, [lang!]: base }
+    const sourceHref = options.bases?.[sourceLang] !== undefined ? `${options.bases[sourceLang]}${page.slug ? `/${page.slug}` : ''}` || '/' : undefined
+    const link = (text?: string) => (sourceHref !== undefined && lang !== sourceLang ? { text: say(text), href: sourceHref } : undefined)
+    const notice: DocNotice | null = stand
+      ? { kind: 'untranslated', text: say(labels.notTranslated), link: link(labels.notTranslatedLink) }
+      : page.translationUpToDate === false
+        ? { kind: 'outdated', text: say(labels.outOfDate), link: link(labels.outOfDateLink) }
+        : null
+    // the languages a page announces: its own say (`availableLocales`), or what the translations' docs have of it
+    const available = new Set(page.availableLocales ?? [])
+    for (const [l, d] of Object.entries(options.peers ?? {})) {
+      if (l !== sourceLang && l !== lang && isTranslated((await d.current())?.pages.get(page.slug), l)) available.add(l)
+    }
+    if (!stand && lang !== sourceLang && isTranslated(page, lang!)) available.add(lang!)
+    const seo = docAlternates(page, { lang: lang!, sourceLang, bases, origin: options.origin, available: [...available], untranslated: stand })
+    return { notice, seo }
+  }
 
   const file = async (ctx: Context, id: string) => {
-    const f = (await docs.current())?.files.get(id)
+    const { own, src } = await snapshots()
+    const f = own?.files.get(id) ?? src?.files.get(id)
     if (!f) return ctx.notFound()
     // an attachment's id names its content: it never changes
     return ctx.body(f.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': f.type, 'cache-control': 'public, max-age=31536000, immutable' })
   }
   app.get('/_search', async (ctx) => {
-    const snapshot = await docs.current()
+    const { own, src } = await snapshots()
+    const snapshot = own ?? src
     if (!snapshot) return unavailable(ctx)
     const base = baseOf(ctx.req.path, '/_search')
     const q = ctx.req.query('q') ?? ''
-    const hits = searchDocs(snapshot, q, Number(ctx.req.query('limit')) || 8).map((h) => ({ ...h, href: `${docHref(base, h)}${h.anchor ? `#${h.anchor}` : ''}` }))
+    const limit = Number(ctx.req.query('limit')) || 8
+    let found = searchDocs(snapshot, q, limit)
+    // pages this language doesn't have yet are the source's: found too, after
+    if (own && src) found = [...found, ...searchDocs(src, q, limit).filter((h) => !own.pages.has(h.slug))].slice(0, limit)
+    const hits = found.map((h) => ({ ...h, href: `${docHref(base, h)}${h.anchor ? `#${h.anchor}` : ''}` }))
     // a search box's fetch asks for JSON; the default page's form, without JavaScript, gets a page of results
     if (ctx.req.header('accept')?.includes('application/json')) return ctx.json({ hits })
     const results = (
@@ -768,25 +1008,45 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
         {hits.map((h) => (
           <li key={h.href}><a href={h.href}>{h.title}</a><p>{h.excerpt}</p></li>
         ))}
-        {!hits.length && <li>Nothing found.</li>}
+        {!hits.length && <li>{labels.nothingFound}</li>}
       </ul>
     )
     const page: DocPage = { id: '_search', slug: '_search', title: `${labels.search}: ${q}`, icon: null, updatedAt: null, description: null, section: null, blocks: [] }
     return ctx.render(<c.Page view={{ ...view(snapshot, null, base), page }} body={results} />, { title: `${labels.search}${suffix}` })
   })
-  const render = (ctx: Context, snapshot: DocSnapshot, page: DocPage, base: string) => {
-    const v = view(snapshot, page, base)
-    return ctx.render(<c.Page view={v} body={<DocBody view={v} components={c} />} />, { title: page.title + suffix, description: describe(page) })
+  /** `page` is this language's, or the source's when `stand`: the same slug, the source's text */
+  const render = async (ctx: Context, own: DocSnapshot | null, src: DocSnapshot | null, found: DocPage, base: string) => {
+    let stand = false
+    let snapshot = own ?? src!
+    if (lang === undefined) return renderPage(ctx, view(snapshot, found, base), found)
+    // the page is the source's when this language has none, or has only the source's text in its place
+    if (!own?.pages.has(found.slug) || own.pages.get(found.slug) !== found) {
+      stand = true
+      snapshot = src ?? own!
+    } else stand = lang !== sourceLang && !isTranslated(found, lang)
+    const { notice, seo } = await languageOf(found, base, stand)
+    return renderPage(ctx, view(snapshot, found, base, { notice, seo }), found)
+  }
+  const renderPage = (ctx: Context, v: DocView, page: DocPage) => {
+    const body = <c.Page view={v} body={<DocBody view={v} components={c} />} />
+    // the canonical and the hreflang, in the head: React hoists a `<link>` wherever it is drawn
+    const links = v.seo && (
+      <>
+        {v.seo.canonical && <link rel="canonical" href={v.seo.canonical} />}
+        {v.seo.languages.map((l) => <link key={l.hreflang} rel="alternate" hrefLang={l.hreflang} href={l.href} />)}
+      </>
+    )
+    return ctx.render(links ? <>{links}{body}</> : body, { title: page.title + suffix, description: describe(page) })
   }
   app.get('/', async (ctx) => {
-    const snapshot = await docs.current()
-    if (!snapshot) return unavailable(ctx)
+    const { own, src } = await snapshots()
+    if (!own && !src) return unavailable(ctx)
     const base = baseOf(ctx.req.path, '')
     // the page whose slug is empty is served here; otherwise the first page is
-    const home = snapshot.pages.get('')
-    if (home) return render(ctx, snapshot, home, base)
-    const first = snapshot.pages.keys().next().value
-    return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, { ...notFound, title: `${labels.docs}${suffix}` })
+    const home = own?.pages.get('') ?? src?.pages.get('')
+    if (home) return render(ctx, own, src, home, base)
+    const first = (own ?? src)!.pages.keys().next().value
+    return first ? ctx.redirect(`${base}/${first}`) : ctx.render(<c.Page view={view((own ?? src)!, null, base)} body={null} />, { ...notFound, title: `${labels.docs}${suffix}` })
   })
   // a slug may be a path: `examples/store`
   app.get('/:slug{.+}', async (ctx) => {
@@ -794,14 +1054,15 @@ export function docsRoutes(docs: Docs, options: DocsRoutesOptions = {}) {
     // the images, on this route rather than one of their own: a static export of docs without images has no
     // pattern left without pages
     if (slug.startsWith('files/')) return file(ctx, slug.slice('files/'.length))
-    const snapshot = await docs.current()
-    if (!snapshot) return unavailable(ctx)
+    const { own, src } = await snapshots()
+    if (!own && !src) return unavailable(ctx)
     const base = baseOf(ctx.req.path, `/${slug}`)
-    const page = snapshot.pages.get(slug)
-    if (page) return render(ctx, snapshot, page, base)
-    const renamed = docs.renamed(slug)
+    // a page this language has not (yet) is the source's: a 404 only when neither has it
+    const page = own?.pages.get(slug) ?? src?.pages.get(slug)
+    if (page) return render(ctx, own, src, page, base)
+    const renamed = docs.renamed(slug) ?? origin?.renamed(slug) ?? null
     if (renamed !== null) return ctx.redirect(docHref(base, { slug: renamed }), 301)
-    return ctx.render(<c.Page view={view(snapshot, null, base)} body={null} />, notFound)
+    return ctx.render(<c.Page view={view((own ?? src)!, null, base)} body={null} />, notFound)
   })
   return app
 }

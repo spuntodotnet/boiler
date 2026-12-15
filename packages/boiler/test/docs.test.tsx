@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { anchorOf, createDocs, DocBody, type Docs, type DocsSource, docSections, docsRoutes, docView, searchDocs, type SourcePage, slugify, spuntoCms, staticSource } from '../src/docs'
+import { anchorOf, createDocs, createLocalizedDocs, docAlternates, docHref, docSitemap, DocBody, type Docs, type DocsSource, docSections, docsRoutes, docView, searchDocs, type SourcePage, slugify, spuntoCms, staticSource } from '../src/docs'
 
 const page = (id: string, title: string, children: SourcePage[] = []): SourcePage => ({
   id,
@@ -275,5 +275,171 @@ describe('the view of a page', () => {
     expect(cut!.excerpt).toMatch(/^…(lorem|ipsum) .* (dolor|sit)…$/)
     expect(searchDocs(snapshot, 'STÄRT')[0]!.slug).toBe('start')
     expect(searchDocs(snapshot, 'card nothing')).toEqual([])
+  })
+})
+
+describe('docs in several languages', () => {
+  const fr = (id: string, title: string, extra: Partial<SourcePage> = {}): SourcePage => ({ ...page(id, title), ...extra })
+  const FR: SourcePage[] = [fr('a', 'Démarrer', { slug: '/', availableLocales: ['en'] }), fr('b', 'Facturation', { slug: 'billing' }), fr('c', 'Remboursements', { slug: 'refunds' })]
+  // what the CMS answers for `?locale=en`: a translation, a stand-in (pending: the source's text), a stale translation
+  const EN: SourcePage[] = [
+    { ...fr('a', 'Getting started', { slug: '/' }), locale: 'en', availableLocales: ['fr', 'en'], translationStatus: 'auto', translationUpToDate: true },
+    { ...fr('b', 'Facturation', { slug: 'billing' }), locale: 'fr', availableLocales: ['fr'], translationStatus: 'pending' },
+    { ...fr('c', 'Refunds', { slug: 'refunds' }), locale: 'en', availableLocales: ['fr', 'en'], translationStatus: 'stale', translationUpToDate: false },
+  ]
+  const bases = { fr: '/docs', en: '/en/docs' }
+  const origin = 'https://docs.test'
+
+  function site(en: SourcePage[] = EN) {
+    const key = Math.random().toString(36)
+    const docs = createLocalizedDocs({ sources: { fr: { ...staticSource(FR), key: `fr-${key}` }, en: { ...staticSource(en), key: `en-${key}`, locale: 'en' } } })
+    opened.push(docs.fr, docs.en)
+    const app = new Hono()
+    // a renderer that draws the page, to read its banner and its head
+    app.use(async (c, next) => {
+      c.setRenderer(async (el, props) => c.html(renderToStaticMarkup(el as any), (props?.status ?? 200) as 200))
+      await next()
+    })
+    app.route('/docs', docsRoutes(docs.fr, { lang: 'fr', bases, origin, peers: { en: docs.en } }))
+    app.route('/en/docs', docsRoutes(docs.en, { lang: 'en', bases, origin, peers: { fr: docs.fr } }))
+    return { app, docs }
+  }
+  const links = (html: string) => [...html.matchAll(/<link rel="(canonical|alternate)"(?: hrefLang="([^"]+)")? href="([^"]+)"/g)].map((m) => (m[1] === 'canonical' ? ['canonical', m[3]] : [m[2], m[3]]))
+
+  it('reads each language by its own source and keeps the other when one fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      calls.push(u)
+      if (u.includes('/pages?')) return Response.json({ rows: [{ id: 'a', hasChildren: false }], nextCursor: null })
+      return Response.json({ id: 'a', title: 'T', icon: null, updatedAt: 'x', blocks: { blocks: [] }, ...(u.includes('locale=en') && { locale: 'en', availableLocales: ['fr', 'en'], translationStatus: 'auto', translationUpToDate: false }) })
+    })
+    const opts = { workspace: 'ws', collection: 'col', apiKey: 'k', url: 'https://cms.test/api' }
+    const docs = createLocalizedDocs({ sources: { fr: spuntoCms(opts), en: spuntoCms({ ...opts, locale: 'en' }) } })
+    opened.push(docs.fr, docs.en)
+    const [f, e] = [await docs.fr.current(), await docs.en.current()]
+    // the tree is read once per language without a locale; only the items carry `&locale=`
+    expect(calls.filter((u) => u.includes('/pages?')).every((u) => !u.includes('locale'))).toBe(true)
+    expect(calls.filter((u) => u.includes('/items/a?version=published')).sort()).toEqual(['https://cms.test/api/workspaces/ws/items/a?version=published', 'https://cms.test/api/workspaces/ws/items/a?version=published&locale=en'])
+    expect(f!.pages.get('t')).not.toHaveProperty('locale')
+    expect(e!.pages.get('t')).toMatchObject({ locale: 'en', availableLocales: ['fr', 'en'], translationStatus: 'auto', translationUpToDate: false })
+    expect(e!.locale).toBe('en')
+    // the English read fails: its previous pages stay, French is not touched
+    vi.mocked(globalThis.fetch).mockRejectedValue(new Error('down'))
+    await docs.en.refresh()
+    expect((await docs.en.current())!.pages.has('t')).toBe(true)
+  })
+
+  it('serves the translation of a page as it is, without a banner, canonical on itself', async () => {
+    const { app } = site()
+    const html = await (await app.request('/en/docs')).text()
+    expect(html).toContain('Getting started')
+    expect(html).not.toContain('class="boiler-docs-notice"')
+    expect(links(html)).toEqual([['canonical', 'https://docs.test/en/docs'], ['fr', 'https://docs.test/docs'], ['en', 'https://docs.test/en/docs'], ['x-default', 'https://docs.test/docs']])
+  })
+
+  it('falls back to the French page, with a banner and the French page as canonical, never a 404', async () => {
+    const { app } = site()
+    const res = await app.request('/en/docs/billing')
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    expect(html).toContain('This page is not yet translated — showing the French version')
+    expect(html).toContain('<a href="/docs/billing">Read the French page</a>')
+    expect(html).toContain('About Facturation.')
+    expect(links(html)).toEqual([['canonical', 'https://docs.test/docs/billing'], ['fr', 'https://docs.test/docs/billing'], ['x-default', 'https://docs.test/docs/billing']])
+  })
+
+  it('falls back when the English read has not kept the page (or nothing at all)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const key = Math.random().toString(36)
+    const broken: DocsSource = { key: `en-${key}`, locale: 'en', pages: async () => { throw new Error('down') }, file: async () => null }
+    const docs = { fr: open({ source: { ...staticSource(FR), key: `fr-${key}` } }), en: open({ source: broken, wait: 20 }) }
+    const app = new Hono()
+    app.use(async (c, next) => {
+      c.setRenderer(async (el, props) => c.html(renderToStaticMarkup(el as any), (props?.status ?? 200) as 200))
+      await next()
+    })
+    app.route('/en/docs', docsRoutes(docs.en, { lang: 'en', bases, peers: { fr: docs.fr } }))
+    const res = await app.request('/en/docs/refunds')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('not yet translated')
+    // the tree and the search are the French ones, under /en/docs
+    expect(await (await app.request('/en/docs/_search?q=factu', { headers: { accept: 'application/json' } })).json()).toMatchObject({ hits: [{ slug: 'billing', href: '/en/docs/billing' }] })
+  })
+
+  it('is a 404 only when neither language has the page, in both languages', async () => {
+    const { app } = site()
+    expect((await app.request('/en/docs/nope')).status).toBe(404)
+    expect((await app.request('/docs/nope')).status).toBe(404)
+    expect((await app.request('/en/docs/nope')).headers.get('content-type')).toContain('html')
+    expect(await (await app.request('/en/docs/nope')).text()).toContain('Page not found')
+  })
+
+  it('says discreetly that a translation may be out of date, and keeps its own canonical', async () => {
+    const { app } = site()
+    const html = await (await app.request('/en/docs/refunds')).text()
+    expect(html).toContain('data-kind="outdated"')
+    expect(html).toContain('This translation may be out of date')
+    expect(html).not.toContain('not yet translated')
+    expect(links(html)[0]).toEqual(['canonical', 'https://docs.test/en/docs/refunds'])
+  })
+
+  it('announces English from the French page only when it exists', async () => {
+    const { app } = site()
+    // « Démarrer » says it has an English page; the French « Facturation » has none, and its English is a stand-in
+    expect(links(await (await app.request('/docs')).text())).toEqual([['canonical', 'https://docs.test/docs'], ['fr', 'https://docs.test/docs'], ['en', 'https://docs.test/en/docs'], ['x-default', 'https://docs.test/docs']])
+    expect(links(await (await app.request('/docs/billing')).text())).toEqual([['canonical', 'https://docs.test/docs/billing'], ['fr', 'https://docs.test/docs/billing'], ['x-default', 'https://docs.test/docs/billing']])
+    // « Remboursements » says nothing of English, but the English docs have its translation: that is enough
+    expect(links(await (await app.request('/docs/refunds')).text()).map((l) => l[0])).toContain('en')
+  })
+
+  it('does not change a thing without a language', async () => {
+    const docs = open({ source: staticSource(FR) })
+    const app = new Hono()
+    app.use(async (c, next) => {
+      c.setRenderer(async (el, props) => c.html(`${JSON.stringify(props)}${renderToStaticMarkup(el as any)}`, (props?.status ?? 200) as 200))
+      await next()
+    })
+    app.route('/docs', docsRoutes(docs))
+    const html = await (await app.request('/docs/billing')).text()
+    expect(html.startsWith('{"title":"Facturation","description":"About Facturation."}')).toBe(true)
+    expect(html).not.toMatch(/<link|hreflang|class="boiler-docs-notice"/i)
+    expect(docHref('/docs', { slug: 'billing' })).toBe('/docs/billing')
+    expect(docHref('/docs', { slug: '' })).toBe('/docs')
+    const snapshot = (await docs.current())!
+    expect(snapshot.pages.get('billing')).not.toHaveProperty('locale')
+    expect(docView(snapshot, snapshot.pages.get('billing')!, '/docs')).not.toHaveProperty('notice')
+  })
+
+  it('writes the labels in your words, and mounts anywhere with `base`', async () => {
+    const key = Math.random().toString(36)
+    const docs = { fr: open({ source: { ...staticSource(FR), key: `fr-${key}` } }), en: open({ source: { ...staticSource(EN), key: `en-${key}`, locale: 'en' } }) }
+    const app = new Hono()
+    app.use(async (c, next) => {
+      c.setRenderer(async (el, props) => c.html(renderToStaticMarkup(el as any), (props?.status ?? 200) as 200))
+      await next()
+    })
+    // behind a proxy that strips `/en`: the routes are told where they are
+    app.route('/', docsRoutes(docs.en, { lang: 'en', base: '/en/docs', bases, peers: { fr: docs.fr }, labels: { notTranslated: 'Pas encore traduit ({language})', notTranslatedLink: 'Voir' } }))
+    const html = await (await app.request('/billing')).text()
+    expect(html).toContain('Pas encore traduit (French)')
+    expect(html).toContain('<a href="/docs/billing">Voir</a>')
+    expect(html).toContain('href="/en/docs/refunds"')
+  })
+
+  it('knows the pairs of a sitemap, and docHref by language', async () => {
+    const { docs } = site()
+    const [f, e] = [(await docs.fr.current())!, await docs.en.current()]
+    const entries = docSitemap(f, { bases, origin, translations: { en: e } })
+    const en = (loc: string) => entries.find((x) => x.loc === loc)
+    // translated: both addresses, each listing the other
+    expect(en('https://docs.test/docs')!.alternates.map((a) => a.hreflang)).toEqual(['fr', 'en', 'x-default'])
+    expect(en('https://docs.test/en/docs')!.alternates).toEqual(en('https://docs.test/docs')!.alternates)
+    // a stand-in is not a page of its own: one address, no alternates
+    expect(en('https://docs.test/en/docs/billing')).toBeUndefined()
+    expect(en('https://docs.test/docs/billing')!.alternates).toEqual([])
+    expect(docHref(bases, { slug: 'billing' }, 'en')).toBe('/en/docs/billing')
+    expect(docAlternates({ slug: '' }, { lang: 'en', bases, origin, untranslated: true }).canonical).toBe('https://docs.test/docs')
   })
 })

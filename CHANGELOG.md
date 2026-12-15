@@ -3,6 +3,29 @@
 `@spunto/boiler` and `@spunto/create-boiler`, released together under the same version. Before 0.15: the
 [GitHub releases](https://github.com/spuntodotnet/boiler/releases).
 
+## 0.16.0
+
+Docs in several languages, **backward compatible**: without the new options nothing changes — same pages, same
+routes, same HTML.
+
+- **`spuntoCms({ locale })`**: reads each page with `&locale=` (`GET /items/{id}?version=published&locale=en`); the tree
+  is read as before, so slugs, order and URLs are the source's. A page without a usable translation comes with the
+  source's text (`translationStatus: 'pending'`, `locale` = the source's). Pages keep `locale`, `availableLocales`,
+  `translationStatus` and `translationUpToDate` (optional, on `SourcePage` and `DocPage`).
+- **`createLocalizedDocs({ sources: { fr, en } })`**: one `Docs` per language, each with its own loop (5 minutes) and
+  its own last good read — a language that fails keeps its previous pages and doesn't touch the others.
+- **`docsRoutes(docs, { lang, sourceLang, peers, bases, origin, base, labels })`**, mountable under `/en/docs`:
+  a page missing in `docs` — or there only with the source's text — is the source's page under a banner « This page is
+  not yet translated — showing the French version » (with a link to it); never a 404 for a page the source has
+  (404 only when neither has it). A translation made before the source's last change (`translationUpToDate === false`)
+  gets a discreet « This translation may be out of date ». `view.notice` gives both to your own `Page`; the new
+  `labels` (`notTranslated`, `notTranslatedLink`, `outOfDate`, `outOfDateLink`, `nothingFound`) default to English.
+  `/_search` finds the pages of the language, then the source's it lacks; `/files` falls back too.
+- **SEO**: `docAlternates()` — `hreflang` both ways (`fr`, `en`, `x-default`), `en` announced only when the page
+  exists in English; `<link rel="canonical">` points at the French page while the English one is a stand-in. The routes
+  draw the `<link>`s themselves (React hoists them to `<head>`); `view.seo` has them for your own page.
+  `docSitemap()` gives the pairs for a sitemap. `docHref(bases, page, lang)` takes the bases of every language.
+
 ## 0.15.1
 
 - **`docsRoutes()` in your docs' language**: `labels` (the titles of the pages it makes itself — not found, search,

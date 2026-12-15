@@ -18,7 +18,7 @@ env:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
+    runs-on: spunto-large
     permissions:
       contents: read
       id-token: write

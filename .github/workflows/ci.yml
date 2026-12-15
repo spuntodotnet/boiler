@@ -12,11 +12,11 @@ on:
 
 permissions: { contents: read }
 
-# GitHub's runners, on purpose: a public repository takes PRs from forks, which must not run on Spunto CI's
-# machines (coderhammer/spunto-ci).
+# Spunto CI's runners (coderhammer/spunto-ci), no GitHub-hosted runners. PRs from forks wait for a maintainer's
+# approval before they run (the repository's fork PR approval policy: all outside contributors).
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: spunto-large
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

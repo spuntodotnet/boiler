@@ -3,6 +3,17 @@
 `@spunto/boiler` and `@spunto/create-boiler`, released together under the same version. Before 0.15: the
 [GitHub releases](https://github.com/spuntodotnet/boiler/releases).
 
+## 0.17.0
+
+A click answers at once, **backward compatible**: without `<Loading>` nothing changes.
+
+- **`@spunto/boiler/loading`**: `<Loading fallback={<Skeleton />}>` around `props.children` in your layout shows that
+  skeleton 80 ms after a click (`delay`), at the top of the page, until the next page is on screen — instead of the
+  old page, still, while the server answers. What the layout draws around it (header, sidebar) stays. `fallbacks`
+  gives some addresses a skeleton of their own (`/listings`, `/listings/*`: the longest match wins).
+- It keeps out of the way when it should: a page that answers sooner replaces the old one directly, a change of query
+  only (a filter, a sort) keeps the page on screen, back and forward return to where the page was scrolled.
+
 ## 0.16.0
 
 Docs in several languages, **backward compatible**: without the new options nothing changes — same pages, same

@@ -80,6 +80,22 @@ A page not translated yet is the source's page under a banner (never a 404), its
 `hreflang` announces English only when the page exists in English. `docSitemap()` gives the sitemap's pairs. Without
 `lang`, `docsRoutes()` is what it was. This site's docs are written in English: it has no `/en/docs`.
 
+## A skeleton at the click (0.17)
+
+Without anything, page A stays on screen until the server has answered for page B. `<Loading>`, in the layout, shows
+a skeleton in its place 80 ms after the click, from the top of the page:
+
+```tsx
+import { Loading } from '@spunto/boiler/loading'
+
+<main>
+  <Loading fallback={<PageSkeleton />} fallbacks={{ '/listings/*': <ListingSkeleton /> }}>{props.children}</Loading>
+</main>
+```
+
+It covers the wait for the first byte of the page. To make that wait short, render the page at once and put its slow
+reads in `async` components under `<Suspense>`.
+
 ## Release
 
 A tag `v<version>` (the version of `packages/boiler/package.json` and of `packages/create-boiler/package.json`,

@@ -8,7 +8,16 @@ export type NavigationState = {
   pending: boolean
   /** where it goes, while pending */
   url: string | null
+  /** while pending: only the query changes (a filter, a sort), or the page is fetched again */
+  samePath?: boolean
+  /** while pending: back or forward, to a page that shows where it was left */
+  restore?: boolean
+  /** while pending: the number of the page on its way (`PageNumber`) */
+  page?: number
 }
+
+/** The number of the page React draws: each fetched page has the next one. `<Loading>` compares it with the one awaited. */
+export const PageNumber = createContext(0)
 
 const IDLE: NavigationState = { pending: false, url: null }
 let state = IDLE
@@ -27,7 +36,7 @@ function set(next: NavigationState) {
 export const reloads = (pathname: string) =>
   __BOILER_RELOAD__.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 
-export const navigationStarted = (url: string) => set({ pending: true, url })
+export const navigationStarted = (next: Omit<NavigationState, 'pending'>) => set({ pending: true, ...next })
 export const navigationEnded = () => state.pending && set(IDLE)
 
 export const subscribe = (listener: () => void) => {

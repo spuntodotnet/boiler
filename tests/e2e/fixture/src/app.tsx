@@ -9,6 +9,7 @@ import { failNote, rememberNote, writeAndLeave, writeNote } from './actions'
 import { left, notes } from './notes'
 import { ClientBoom, Counter, GoButton, HydratedButton, Indicator, LeaveButton, Panel, RefreshButton } from './client'
 import { Heavy } from './heavy'
+import { Loading } from '@spunto/boiler/loading'
 import { docsRoutes } from '@spunto/boiler/docs'
 import { docs } from './docs'
 
@@ -28,7 +29,13 @@ function Layout(props: LayoutProps) {
         <Indicator />
         <Counter />
         <GoButton href="/b" />
-        {props.children}
+        {props.c.req.path.startsWith('/sk/') ? (
+          <Loading fallback={<p id="skeleton">any page</p>} fallbacks={{ '/sk/list/*': <p id="skeleton">a list</p> }}>
+            {props.children}
+          </Loading>
+        ) : (
+          props.children
+        )}
       </body>
     </html>
   )
@@ -73,6 +80,22 @@ async function Slow() {
   await sleep(1500)
   return <h1>Page Slow</h1>
 }
+// Under <Loading>: `?ms` is how long the server takes to answer. A tall page, to leave from far down.
+const Tall = (props: { title: string }) => (
+  <>
+    <h1>{props.title}</h1>
+    <p>
+      <a href="/sk/slow?ms=1200">Slower</a> <a href="/sk/list/1?ms=1200">List</a> <a href="/sk/quick">Quick</a>{' '}
+      <a href="/sk/home?ms=1200&sort=price">Sort</a>
+    </p>
+    <div style={{ height: 3000 }} />
+  </>
+)
+app.get('/sk/*', async (c) => {
+  await sleep(Number(c.req.query('ms') ?? 0))
+  const title = c.req.path.slice(4)
+  return c.render(<Tall title={title} />, { title })
+})
 app.get('/slow', (c) => c.render(<Slow />, { title: 'Slow' }))
 
 // The shell first, the slow part when it is ready: compressed, still streamed.

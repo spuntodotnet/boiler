@@ -10,7 +10,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
 import type { RscPayload } from './render.js'
 import { GlobalErrorBoundary } from './error-boundary.js'
-import { locationChanged, navigationEnded, navigationStarted, pageOf, reloads, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
+import { locationChanged, navigationEnded, navigationStarted, PageNumber, pageOf, reloads, setPageOnScreen, setRefresher, snapshot } from './navigation-store.js'
 import { createRscRenderRequest, staticPayload } from './request.js'
 import { navigate } from '../navigation.js'
 
@@ -56,10 +56,13 @@ async function main() {
 
   // browser root component to (re-)render RSC payload as state
   function BrowserRoot() {
-    const [payload, setPayload_] = React.useState(initialPayload)
+    const [{ payload, page }, setPayload_] = React.useState({ payload: initialPayload, page: 0 })
 
     React.useEffect(() => {
-      setPayload = (v) => React.startTransition(() => setPayload_(v))
+      setPayload = (v) => {
+        const next = { payload: v, page: shown }
+        React.startTransition(() => setPayload_(next))
+      }
     }, [setPayload_])
 
     // after a navigation, once the new page is on screen: it is over, and the
@@ -89,10 +92,10 @@ async function main() {
 
     // re-fetch/render on client side navigation
     React.useEffect(() => {
-      return listenNavigation((scroll, restore) => fetchRscPayload({ scroll, restore, navigation: true }))
+      return listenNavigation((scroll, restore, samePath) => fetchRscPayload({ scroll, restore, samePath, navigation: true }))
     }, [])
 
-    return payload.root
+    return <PageNumber.Provider value={page}>{payload.root}</PageNumber.Provider>
   }
 
   // re-fetch RSC and trigger re-rendering
@@ -102,11 +105,13 @@ async function main() {
   // page (or its #hash); on back/forward and on HMR, leave the scroll as is.
   // `refresh`: a network or server failure rejects, rather than reloading the
   // page (a page that refreshes itself every few seconds shouldn't on a blip)
-  async function fetchRscPayload(options: { scroll?: boolean; restore?: boolean; navigation?: boolean; refresh?: boolean } = {}) {
+  async function fetchRscPayload(options: { scroll?: boolean; restore?: boolean; samePath?: boolean; navigation?: boolean; refresh?: boolean } = {}) {
     const id = ++latest
     waiting?.abort()
     const controller = (waiting = new AbortController())
-    if (options.navigation) navigationStarted(window.location.href)
+    if (options.navigation) {
+      navigationStarted({ url: window.location.href, page: id, samePath: options.samePath, restore: options.restore })
+    }
     try {
       const request = isStatic ? staticPayload(window.location.pathname) : createRscRenderRequest(window.location.href)
       const response = await fetch(request, { signal: controller.signal })
@@ -183,13 +188,16 @@ async function main() {
 // Client-side navigation: same-origin links, history.pushState/replaceState
 // and back/forward fetch the new page's RSC payload. Only a change of path or
 // query is a navigation: a #hash alone is left to the browser (it scrolls).
-function listenNavigation(onNavigation: (scroll: boolean, restore: boolean) => void) {
+function listenNavigation(onNavigation: (scroll: boolean, restore: boolean, samePath: boolean) => void) {
   const key = () => window.location.pathname + window.location.search
   // Boiler: the address the page on screen was fetched for. A shallow entry
   // (`navigate(href, { shallow: true })`) says it in its state: back/forward
   // to it fetches nothing if that page is on screen.
   let current = pageOf(window.history.state) ?? key()
   setPageOnScreen(current)
+  // The page React draws: until a navigation is over, still the one it left
+  let drawn = current
+  const path = (page: string) => page.split('?')[0]
   // Boiler: the entry the page on screen belongs to, until the address changes
   let entry = entryKey()
   const keepScroll = (key = entryKey()) => {
@@ -206,9 +214,11 @@ function listenNavigation(onNavigation: (scroll: boolean, restore: boolean) => v
       if (restore) restoreScroll() // the same page (another #hash, a shallow entry): at once
       return
     }
+    if (!snapshot().pending) drawn = current
+    const samePath = path(page) === path(drawn)
     current = page
     setPageOnScreen(page)
-    onNavigation(scroll, restore)
+    onNavigation(scroll, restore, samePath)
   }
 
   const onPopState = () => navigate(false, true)

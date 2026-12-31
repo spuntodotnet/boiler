@@ -1,6 +1,6 @@
 {
   "name": "@spunto/boiler",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "A Hono app whose pages are React Server Components, built by Vite. Zod-validated API, OpenAPI generated, server actions.",
   "type": "module",
   "license": "MIT",
@@ -11,20 +11,62 @@
     "directory": "packages/boiler"
   },
   "bugs": "https://github.com/spuntodotnet/boiler/issues",
-  "keywords": ["react", "react-server-components", "rsc", "hono", "vite", "zod", "openapi", "framework", "spunto"],
-  "engines": { "node": ">=22" },
-  "files": ["dist", "README.md", "LICENSE"],
-  "bin": { "boiler": "./dist/bin/boiler.js" },
+  "keywords": [
+    "react",
+    "react-server-components",
+    "rsc",
+    "hono",
+    "vite",
+    "zod",
+    "openapi",
+    "framework",
+    "spunto"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "boiler": "./dist/bin/boiler.js"
+  },
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./api": { "types": "./dist/api.d.ts", "default": "./dist/api.js" },
-    "./vite": { "types": "./dist/vite.d.ts", "default": "./dist/vite.js" },
-    "./navigation": { "types": "./dist/navigation.d.ts", "default": "./dist/navigation.js" },
-    "./docs": { "types": "./dist/docs.d.ts", "default": "./dist/docs.js" },
-    "./server": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "default": "./dist/api.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./navigation": {
+      "types": "./dist/navigation.d.ts",
+      "default": "./dist/navigation.js"
+    },
+    "./loading": {
+      "types": "./dist/loading.d.ts",
+      "default": "./dist/loading.js"
+    },
+    "./docs": {
+      "types": "./dist/docs.d.ts",
+      "default": "./dist/docs.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
     "./package.json": "./package.json"
   },
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/bin/boiler.js",
     "clean": "rm -rf dist",

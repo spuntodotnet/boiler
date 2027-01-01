@@ -3,6 +3,21 @@
 `@spunto/boiler` and `@spunto/create-boiler`, released together under the same version. Before 0.15: the
 [GitHub releases](https://github.com/spuntodotnet/boiler/releases).
 
+## 0.18.0
+
+A body `route()` can't parse gets the answer the OpenAPI document announces, **backward compatible**: types, signatures
+and the answers to readable bodies don't change.
+
+- **Malformed JSON, malformed form data**: `route()` answers `400 { error, issues }` itself, in both its forms, with one
+  issue whose `path` is empty. Before, Hono's `HTTPException` went to the app's `onError`, and one that didn't handle it
+  answered 500. An `onError` that gave these errors a shape of its own no longer sees them. Everything else thrown —
+  by a middleware, the schema, the handler, or a body that can't be read at all — still reaches it.
+- **Malformed `multipart/form-data` reaches your app**: the server looked for a server action in it first, and failed
+  with a 500 before any route ran.
+- **A body sent without `Content-Type`, or with another one**, that the schema refuses: the error says so (`Expected a
+  JSON body, sent with Content-Type: application/json`) instead of naming fields that were sent. An optional body still
+  passes.
+
 ## 0.17.0
 
 A click answers at once, **backward compatible**: without `<Loading>` nothing changes.

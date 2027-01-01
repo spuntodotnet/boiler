@@ -6,6 +6,7 @@ import type { Context, Env, Handler, Hono, MiddlewareHandler, TypedResponse } fr
 import type { StatusCode } from 'hono/utils/http-status'
 import type { JSONParsed } from 'hono/utils/types'
 import { every } from 'hono/combine'
+import { HTTPException } from 'hono/http-exception'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
 
@@ -49,7 +50,10 @@ type Validated<S extends RouteSpec, IO extends 'in' | 'out'> = {
     : never
 }
 
-/** What a failed validation answers: `400 { error, issues }`. */
+/**
+ * What a failed validation answers: `400 { error, issues }`. A body that can't
+ * be parsed is one issue, whose `path` is empty.
+ */
 export const ValidationError = z
   .object({
     error: z.string().meta({ description: 'The first problem, readable' }),
@@ -60,6 +64,33 @@ export const ValidationError = z
 function invalid(c: Context, error: z.ZodError) {
   const issues = error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
   return c.json({ error: issues[0]?.message ?? 'Invalid input', issues }, 400)
+}
+
+// The body as a whole is at fault, not one of its fields: one issue, whose path
+// is empty. Never a word of the body itself, nor of the parser's message, which
+// may quote it.
+const invalidBody = (c: Context, message: string) => c.json({ error: message, issues: [{ path: '', message }] }, 400)
+
+const BODIES: Partial<Record<Target, { unreadable: string; unexpected: string; type: RegExp }>> = {
+  json: {
+    unreadable: 'Malformed JSON in request body',
+    unexpected: 'Expected a JSON body, sent with Content-Type: application/json',
+    type: /^application\/([\w.-]+\+)?json$/i,
+  },
+  form: {
+    unreadable: 'Malformed form data in request body',
+    unexpected:
+      'Expected a form body, sent with Content-Type: multipart/form-data or application/x-www-form-urlencoded',
+    type: /^(multipart\/form-data|application\/x-www-form-urlencoded)$/i,
+  },
+}
+
+// Hono's validator reads a body of another Content-Type (or without one) as
+// `{}`: Zod would then complain of fields that were sent. Told from the headers
+// alone; a request without a body keeps Zod's issues.
+function ignoredBody(c: Context, type: RegExp) {
+  const sent = c.req.header('Transfer-Encoding') !== undefined || Number(c.req.header('Content-Length') ?? 0) > 0
+  return sent && !type.test((c.req.header('Content-Type') ?? '').split(';')[0]!.trim())
 }
 
 type RouteInput<S extends RouteSpec> = { in: Validated<S, 'in'>; out: Validated<S, 'out'> }
@@ -79,13 +110,35 @@ export type RouteResponse<S extends RouteSpec> = S['responses'] extends infer Rs
     }[keyof Rs & number]
   : never
 
-function validators(spec: RouteSpec) {
-  return TARGETS.filter((t) => spec[t]).map((target) =>
-    validator(target, (value, c) => {
-      const result = spec[target]!.safeParse(value)
-      return result.success ? result.data : invalid(c, result.error)
-    }),
-  )
+function validators(spec: RouteSpec): MiddlewareHandler[] {
+  return TARGETS.filter((t) => spec[t]).map((target) => {
+    const body = BODIES[target]
+    return async (c, next) => {
+      let read = false
+      const check = validator(target, (value, c) => {
+        read = true
+        const result = spec[target]!.safeParse(value)
+        if (result.success) return result.data
+        return body && ignoredBody(c, body.type) ? invalidBody(c, body.unexpected) : invalid(c, result.error)
+      })
+      try {
+        return (await check(c, next)) as Response | void
+      } catch (error) {
+        // Hono throws an HTTPException 400 for a body it can't parse, before the
+        // function above runs. Anything thrown later — by the schema, the next
+        // middleware, the handler — isn't ours.
+        if (!body || read || !(error instanceof HTTPException) || error.status !== 400) throw error
+        // It throws the same one when the body can't be read at all (already
+        // consumed, connection cut): the bytes, cached by Hono, tell them apart.
+        const received = await (target === 'json' ? c.req.text() : c.req.arrayBuffer()).then(
+          () => true,
+          () => false,
+        )
+        if (!received) throw error
+        return invalidBody(c, body.unreadable)
+      }
+    }
+  })
 }
 
 /**

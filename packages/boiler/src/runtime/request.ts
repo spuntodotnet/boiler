@@ -44,8 +44,10 @@ export function parseRenderRequest(request: Request): RenderRequest {
 export async function isFormAction(request: Request) {
   if (request.method !== 'POST') return false
   if (!request.headers.get('content-type')?.startsWith('multipart/form-data')) return false
-  const formData = await request.clone().formData()
-  return [...formData.keys()].some((key) => key.startsWith('$ACTION_'))
+  // A form that can't be parsed is no action: the app gets the request as it
+  // came, and its route answers (`route()`: a 400).
+  const formData = await request.clone().formData().catch(() => undefined)
+  return [...(formData?.keys() ?? [])].some((key) => key.startsWith('$ACTION_'))
 }
 
 // After an action the page renders as a GET: the app's routes need not know

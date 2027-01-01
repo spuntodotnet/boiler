@@ -52,6 +52,10 @@ export const api = new Hono().post(
 docs(api, { title: 'My API' }) // /api/openapi.json, /api/docs
 ```
 
+Invalid inputs, malformed JSON included, answer `400 { error, issues }`. Permissions go in a Hono middleware before
+`route()`, so they are checked before the body is read:
+`api.post('/articles', requireEditor, route({ json: NewArticle }), (c) => …)`.
+
 `vite` to develop, `vite build` then `boiler start` in production — or `boiler({ export: true })`, and `vite build`
 also writes the site as static files (HTML and RSC payloads) for any static host.
 
